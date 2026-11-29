@@ -1,0 +1,27 @@
+name: expiry
+
+# Weekly: fail 30 days before the App Store provisioning profile, its Apple
+# Distribution certificate or the latest release's Developer ID certificate expires.
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expiry:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern 'Photos-Cleanup-*.zip' --dir "$RUNNER_TEMP"
+          ditto -x -k "$RUNNER_TEMP"/Photos-Cleanup-*.zip "$RUNNER_TEMP"
+      - run: scripts/check-expiry.sh "$RUNNER_TEMP/Photos Cleanup.app"

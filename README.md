@@ -13,6 +13,8 @@ Open it, and Overview shows how many photos each pass has to review. Click Start
 - **Private.** Everything runs on your Mac, with no network calls. Apple's on-device Vision and Apple Intelligence do the analysis.
 - **Free and open source.** No subscription, no account, no daily delete limit.
 
+Get it from the [Mac App Store](https://apps.apple.com/us/app/photos-cleanup-on-device-ai/id6833111040?mt=12), or with Homebrew:
+
 ```bash
 brew install --cask khivi/photos-cleanup/photos-cleanup
 ```
@@ -139,8 +141,12 @@ The app says why. See AI verdicts unavailable, under Troubleshooting.
 
 ## Install
 
-Install with Homebrew, or download the zip from the [latest release](https://github.com/khivi/photos-cleanup/releases/latest).
-The app is signed and notarized by Apple.
+Install from the [Mac App Store](https://apps.apple.com/us/app/photos-cleanup-on-device-ai/id6833111040?mt=12).
+The App Store updates it.
+This version has no Show in Photos, because the App Store does not allow the permission it needs.
+
+Or install with Homebrew, or download the zip from the [latest release](https://github.com/khivi/photos-cleanup/releases/latest).
+This version is signed with Developer ID and notarized by Apple.
 
 ```bash
 brew install --cask khivi/photos-cleanup/photos-cleanup
@@ -148,6 +154,20 @@ brew install --cask khivi/photos-cleanup/photos-cleanup
 
 This installs "Photos Cleanup" in Applications.
 To upgrade, run `brew upgrade --cask photos-cleanup`.
+
+Both versions run in the App Sandbox.
+macOS limits the app to the Photos library and the folders you pick, with no network access.
+To check your copy:
+
+```bash
+spctl --assess -vv "/Applications/Photos Cleanup.app"
+codesign -d --entitlements - --xml "/Applications/Photos Cleanup.app" | plutil -p -
+codesign -dv --verbose=2 "/Applications/Photos Cleanup.app" 2>&1 | grep Authority
+```
+
+- `spctl` shows `source=Mac App Store` or `source=Notarized Developer ID`.
+- The entitlements include `"com.apple.security.app-sandbox" => true`.
+- The Homebrew and zip version is signed by `Developer ID Application: Amit Khivesara (3WD7XPJ5M5)`.
 
 Versions up to 0.3.1 were a `photos-cleanup` command that opened a browser UI.
 To move from it, run `brew uninstall photos-cleanup`, then install the cask.
@@ -290,7 +310,7 @@ The note under the grid starts with the reason:
 | `Foundation Models unavailable: …appleIntelligenceNotEnabled…` | Apple Intelligence is off. | Turn it on in System Settings > Apple Intelligence & Siri. |
 | `Foundation Models unavailable: …modelNotReady…` | The model is still downloading. | Wait, then reopen Photos Cleanup. |
 | `Foundation Models unavailable: …deviceNotEligible…` | This Mac cannot run Apple Intelligence. | None. Mark the photos yourself. |
-| `need a build made with the macOS 27 SDK` | The app was built with an older Xcode. | Install the release from Homebrew, or build with Xcode 27. |
+| `need a build made with the macOS 27 SDK` | The app was built with an older Xcode. | Install from the Mac App Store or Homebrew, or build with Xcode 27. |
 
 The app checks once, when it opens. After a fix, reopen Photos Cleanup.
 
