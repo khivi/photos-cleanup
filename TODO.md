@@ -39,10 +39,10 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 ## Mac App Store
 
-0.11.0 (build 274) is submitted for review, manual release (2026-11-10). App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
+0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313) was submitted the same day, with automatic release. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
 
-- [ ] TestFlight check of 274: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
-- [ ] Release 0.11.0 by hand after approval. From 0.12, use automatic release in App Store Connect, and have a `release.yml` job build the store `.pkg` (`scripts/app.sh store`) and upload it with `xcrun altool`; khivi submits for review. Needs an App Store Connect API key that may upload (check whether the notary key's role allows it), and the Apple Distribution and 3rd Party Mac Developer Installer certificates as a `.p12` secret.
+- [ ] Check the store install of 0.12.0: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
+- [ ] Have a `release.yml` job build the store `.pkg` (`scripts/app.sh store`) and upload it with `xcrun altool`; khivi submits for review. Needs an App Store Connect API key that may upload (check whether the notary key's role allows it), and the Apple Distribution and 3rd Party Mac Developer Installer certificates as a `.p12` secret.
 
 ## UX
 
