@@ -19,7 +19,7 @@ brew install --cask khivi/photos-cleanup/photos-cleanup
 
 Or download the zip from the [latest release](https://github.com/khivi/photos-cleanup/releases/latest), unzip it and move "Photos Cleanup" to Applications.
 
-![The Videos pass: videos in a grid, longest first, with the pass list in the sidebar](docs/screenshot.jpg)
+![The Screenshots pass: each screenshot marked keep or remove by the on-device model, with the passes in the sidebar](docs/screenshot.jpg)
 
 ## Clean up your library
 

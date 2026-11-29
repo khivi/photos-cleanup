@@ -1,6 +1,6 @@
 # App Store Connect listing: Photos Cleanup: On-Device AI
 
-Draft fields for version 0.11.0. The Description is updated for the next version (keep-first wording); 0.11.0 was submitted with the earlier text. Category: Photography. Price: free.
+Listing fields. The Description here (keep-first wording) is newer than the one 0.11.0 was submitted with, which 0.12.0 copied. Category: Photography. Price: free.
 
 Subtitle, promotional text and keywords carry no price words: App Review rejects them there (guideline 2.3.7).
 
@@ -61,6 +61,14 @@ The Screenshots and Paperwork verdicts need macOS 27 or later with Apple Intelli
 
 ```text
 screenshots,receipts,bursts,blurry,similar,duplicates,videos,storage,declutter,backup,export,import
+```
+
+## What's New in 0.12.0 (4000 max, 463 used)
+
+App Store Connect rejects the ★ here as an invalid character.
+
+```text
+Cleanup now works through one pass at a time. The Overview shows what's left in each pass; Start Cleanup and Continue move you through them, with a progress strip at the top. Confirm a whole section at once, mark photos Unsure to come back to them, and pick the best shot to keep. Sections can group by month, quarter or year. Kept photos go to one album, Photos Cleanup - Keep, and nothing is deleted until macOS confirms. Paperwork is checked in the background.
 ```
 
 ## What's New in 0.11.0 (4000 max, 257 used)

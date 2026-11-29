@@ -39,16 +39,17 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 ## Mac App Store
 
-0.11.0 (build 274) is submitted for review, manual release (2026-11-10). App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
+0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313) was submitted the same day, with automatic release. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
 
-- [ ] TestFlight check of 274: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
-- [ ] Release 0.11.0 by hand after approval. From 0.12, use automatic release in App Store Connect, and have a `release.yml` job build the store `.pkg` (`scripts/app.sh store`) and upload it with `xcrun altool`; khivi submits for review. Needs an App Store Connect API key that may upload (check whether the notary key's role allows it), and the Apple Distribution and 3rd Party Mac Developer Installer certificates as a `.p12` secret.
+- [ ] Check the store install of 0.12.0: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
+- [ ] Have a `release.yml` job build the store `.pkg` (`scripts/app.sh store`) and upload it with `xcrun altool`; khivi submits for review. Needs an App Store Connect API key that may upload (check whether the notary key's role allows it), and the Apple Distribution and 3rd Party Mac Developer Installer certificates as a `.p12` secret.
 
 ## UX
 
 Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply to Photos… keeps "Apply" (it deletes and files Keeps); Delete in Photos… keeps "delete" (it only deletes).
 
-- [ ] **After #16–#23 merge: retake every screenshot from the demo** (`scripts/app.sh demo`): the App Store screenshots (`docs/app-store/screenshots/`), `docs/screenshot.jpg`, the Import screenshot (from a sample folder with a neutral path; the demo's is under `.build/`), and the social preview `docs/social-preview.png` (1280×640), which shows the real library and the old UI. Upload the social preview in GitHub Settings > General > Social preview; GitHub has no API for it.
+- [ ] **Upload `docs/social-preview.png`** in GitHub Settings > General > Social preview; GitHub has no API for it.
+- [ ] **Import screenshot**, when a page needs one: from a sample folder with a neutral path (the demo's is under `.build/`).
 
 Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
 
