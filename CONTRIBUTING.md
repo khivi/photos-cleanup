@@ -103,7 +103,7 @@ BUILD_NUMBER=<above the last upload> scripts/app.sh store --universal
 scripts/check-sandbox.sh entitlements --store
 ```
 
-It writes `.build/Photos Cleanup.pkg`. The provisioning profile is `Sources/PhotosCleanupApp/AppStore.provisionprofile`; it expires 2027-11-10. Renew it in the developer portal (Profiles, "Photos Cleanup App Store") and replace the file. `PROFILE` overrides the path. The build leaves out the Apple Events exception, so Show in Photos is hidden. Upload the package with Transporter or `xcrun altool --upload-app`.
+It writes `.build/Photos Cleanup.pkg`. The provisioning profile is `Sources/PhotosCleanupApp/AppStore.provisionprofile`; it expires 2027-11-10. The weekly `expiry.yml` workflow fails 30 days before it, its Apple Distribution certificate or the release's Developer ID certificate expires; run `scripts/check-expiry.sh [<app>]` to check by hand. Renew it in the developer portal (Profiles, "Photos Cleanup App Store") and replace the file. `PROFILE` overrides the path. The build leaves out the Apple Events exception, so Show in Photos is hidden. Upload the package with Transporter or `xcrun altool --upload-app`.
 
 ### Sandbox check
 
