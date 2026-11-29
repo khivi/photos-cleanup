@@ -1,6 +1,6 @@
 # App Store Connect listing: Photos Cleanup: On-Device AI
 
-Listing fields. The Description here (keep-first wording) is newer than the one 0.11.0 was submitted with, which 0.12.0 copied. Category: Photography. Price: free.
+Listing fields as submitted for 0.12.0. 0.11.0 was submitted with an earlier Description. Category: Photography. Price: free.
 
 Subtitle, promotional text and keywords carry no price words: App Review rejects them there (guideline 2.3.7).
 
