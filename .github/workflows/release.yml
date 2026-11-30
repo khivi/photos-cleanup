@@ -9,9 +9,11 @@ name: release
 # Idempotent: if release v<version> exists, the whole job after the check is
 # skipped. To redo a release, delete the release and the tag first.
 #
-# Repo secret HOMEBREW_TAP_TOKEN (the fine-grained PAT shared with cockpit)
-# is used only for the tap. It needs Contents: write on
-# khivi/homebrew-photos-cleanup.
+# The release job runs in environment `release`: give it a deployment branch
+# policy of master only, and keep the secrets below there, not at repo level.
+#
+# Secret HOMEBREW_TAP_TOKEN is used only for the tap. It needs Contents: write
+# on khivi/homebrew-photos-cleanup and nothing else.
 #
 # Signing secrets, all from fnox profile `cockpit`: MACOS_CERT_P12 (base64
 # .p12, Developer ID Application: Amit Khivesara (3WD7XPJ5M5)),
@@ -49,21 +51,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="$(python3 -c 'import plistlib; print(plistlib.load(open("Sources/PhotosCleanupApp/Info.plist", "rb"))["CFBundleShortVersionString"])')"
-          if [ -z "$v" ]; then
-            echo "::error::could not read CFBundleShortVersionString"
+          # The version reaches GITHUB_OUTPUT, tags and the cask's Ruby unquoted.
+          if ! [[ "$v" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+            echo "::error::CFBundleShortVersionString '$v' is not N.N or N.N.N"
             exit 1
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if gh release view "v$v" >/dev/null 2>&1; then
             echo "release v$v already exists"
             echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          latest="$(gh release view --json tagName -q .tagName 2>/dev/null || true)"
+          latest="${latest#v}"
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$v" | sort -V | tail -1)" != "$v" ]; then
+            echo "::error::v$v is lower than the latest release v$latest; the cask would downgrade every brew user"
+            exit 1
+          fi
+          # gh release create would reuse a leftover tag that may point at another commit.
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+            echo "::error::tag v$v exists without a release; delete it or bump the version"
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
   release:
     needs: version
-    if: needs.version.outputs.skip == 'false'
+    # Signing and the tap only from master, whether called by ci.yml or dispatched.
+    if: needs.version.outputs.skip == 'false' && github.ref == 'refs/heads/master'
+    environment: release
     concurrency:
       group: release
       cancel-in-progress: false
@@ -157,7 +173,15 @@ jobs:
           V: ${{ needs.version.outputs.version }}
           SHA: ${{ steps.pkg.outputs.sha256 }}
         run: |
-          git clone -q "https://x-access-token:$TOKEN@github.com/khivi/homebrew-photos-cleanup.git" tap
+          if ! [[ "$SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::bad sha256 '$SHA'"
+            exit 1
+          fi
+          # Through the environment, so the token is in neither argv nor tap/.git/config.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
+          git clone -q https://github.com/khivi/homebrew-photos-cleanup.git tap
           cd tap
           mkdir -p Casks
           cat > Casks/photos-cleanup.rb <<EOF
@@ -188,3 +212,7 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "photos-cleanup $V (cask)"
           git push -q
+
+      - name: Remove the tap clone
+        if: always()
+        run: rm -rf tap
