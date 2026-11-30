@@ -222,6 +222,15 @@ public struct ImportScan: Sendable {
         return moves
     }
 
+    /// Whether `rel` is, or sits under, a symbolic link: a move through one would leave the folder.
+    private func throughLink(_ rel: String) -> Bool {
+        var url = root
+        return rel.split(separator: "/").contains { c in
+            url.append(path: String(c))
+            return (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
+        }
+    }
+
     /// Makes the moves, then drops folders they emptied; Done/, Import/, Check date/, Removed/ and skipped
     /// folders stay.
     /// Rewrites Done/manifest.tsv for what Done/ now holds. Returns the moves that failed, with why.
@@ -230,6 +239,10 @@ public struct ImportScan: Sendable {
         var failed: [String: String] = [:]
         for m in moves {
             let dest = root.appending(path: m.to)
+            if throughLink(m.from) || throughLink(m.to) {
+                failed[m.from] = "a folder on its path is a symbolic link"
+                continue
+            }
             do {
                 try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try fm.moveItem(at: root.appending(path: m.from), to: dest)
@@ -240,7 +253,9 @@ public struct ImportScan: Sendable {
         // A failed move leaves a row for a missing path; the next scan drops it.
         let tsv = manifest.sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)\n" }.joined()
         let url = root.appending(path: Self.manifestPath)
-        if !manifest.isEmpty || fm.fileExists(atPath: url.path) {
+        if throughLink(Self.manifestPath) {
+            failed[Self.manifestPath] = "a folder on its path is a symbolic link"
+        } else if !manifest.isEmpty || fm.fileExists(atPath: url.path) {
             do {
                 try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try tsv.write(to: url, atomically: true, encoding: .utf8)
@@ -258,7 +273,8 @@ public struct ImportScan: Sendable {
             .filter { !$0.contains(".photoslibrary") }
         for d in dirs.sorted(by: { $0.count > $1.count }) {
             let url = root.appending(path: d)
-            guard let entries = try? fm.contentsOfDirectory(atPath: url.path), entries.allSatisfy({ $0 == ".DS_Store" })
+            guard !throughLink(d), let entries = try? fm.contentsOfDirectory(atPath: url.path),
+                entries.allSatisfy({ $0 == ".DS_Store" })
             else { continue }
             try? fm.removeItem(at: url)
         }
