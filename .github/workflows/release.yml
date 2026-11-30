@@ -4,21 +4,24 @@ name: release
 # by hand): when CFBundleShortVersionString in the app's Info.plist names a
 # version with no release yet, build the universal app, sign it with
 # Developer ID, notarize and staple it, create the GitHub Release v<version>
-# with the zip attached, then write the cask in the Homebrew tap.
+# with the zip attached, then write the cask in the Homebrew tap. The store
+# job then builds the App Store .pkg and uploads it to App Store Connect;
+# submitting it for review stays manual.
 #
 # Idempotent: if release v<version> exists, the whole job after the check is
 # skipped. To redo a release, delete the release and the tag first.
 #
-# The release job runs in environment `release`: give it a deployment branch
+# The release and store jobs run in environment `release`: give it a deployment branch
 # policy of master only, and keep the secrets below there, not at repo level.
 #
 # Secret HOMEBREW_TAP_TOKEN is used only for the tap. It needs Contents: write
 # on khivi/homebrew-photos-cleanup and nothing else.
 #
-# Signing secrets, all from fnox profile `cockpit`: MACOS_CERT_P12 (base64
-# .p12, Developer ID Application: Amit Khivesara (3WD7XPJ5M5)),
-# MACOS_CERT_PASSWORD, and the App Store Connect API key NOTARY_KEY_P8
-# (base64), NOTARY_KEY_ID, NOTARY_ISSUER_ID.
+# Signing secrets, all from fnox profile `release`: MACOS_CERT_P12 (base64
+# .p12 holding Developer ID Application, Apple Distribution and 3rd Party Mac
+# Developer Installer, all Amit Khivesara (3WD7XPJ5M5)), MACOS_CERT_PASSWORD,
+# and the App Store Connect API key NOTARY_KEY_P8 (base64), NOTARY_KEY_ID,
+# NOTARY_ISSUER_ID.
 
 on:
   workflow_call:
@@ -215,3 +218,56 @@ jobs:
       - name: Remove the tap clone
         if: always()
         run: rm -rf tap
+
+  # Its own job so "Re-run failed jobs" retries only the upload: a rerun of
+  # the whole workflow skips, since the release now exists.
+  store:
+    needs: [version, release]
+    environment: release
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history: BUILD_NUMBER is the commit count
+
+      - name: Build the App Store package and upload it
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          k="$RUNNER_TEMP/signing"
+          mkdir -p "$k/private_keys"
+          kc="$k/ci.keychain-db"
+          kcpw="$(uuidgen)"
+          printf %s "$MACOS_CERT_P12" | base64 -d > "$k/cert.p12"
+          # altool finds the key only by this file name, in API_PRIVATE_KEYS_DIR.
+          printf %s "$NOTARY_KEY_P8" | base64 -d > "$k/private_keys/AuthKey_$NOTARY_KEY_ID.p8"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$k/cert.p12" -k "$kc" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -k "$kcpw" "$kc" >/dev/null
+          kcs=("$kc")
+          while read -r line; do kcs+=("${line//\"/}"); done < <(security list-keychains -d user)
+          security list-keychains -d user -s "${kcs[@]}"
+
+          BUILD_NUMBER="$(git rev-list --count HEAD)" KEYCHAIN="$kc" \
+            SIGN_IDENTITY="Apple Distribution: Amit Khivesara (3WD7XPJ5M5)" \
+            INSTALLER_IDENTITY="3rd Party Mac Developer Installer: Amit Khivesara (3WD7XPJ5M5)" \
+            scripts/app.sh store --universal
+          scripts/check-sandbox.sh entitlements --store
+          strings ".build/Photos Cleanup.app/Contents/MacOS/PhotosCleanupApp" |
+            grep -q "photo library and decide whether each is still worth keeping"
+
+          API_PRIVATE_KEYS_DIR="$k/private_keys" xcrun altool --upload-app -t macos \
+            -f ".build/Photos Cleanup.pkg" --apiKey "$NOTARY_KEY_ID" --apiIssuer "$NOTARY_ISSUER_ID"
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing/ci.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/signing"
