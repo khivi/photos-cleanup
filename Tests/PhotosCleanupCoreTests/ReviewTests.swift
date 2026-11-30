@@ -100,18 +100,23 @@ extension ReviewModel {
         #expect(m.decisions["b"] == .delete)
     }
 
-    @Test func refreshKeepsTouchedAndFollowsVerdicts() async throws {
-        let (c, _) = try await makeCleanup(shots("a", "b"), judge: FakeJudge(off: "off"))
-        let m = ReviewModel(cleanup: c, dir: tempDir())
+    @Test func refreshKeepsTouchedAndTheShownSectionAndFollowsVerdictsElsewhere() async throws {
+        var ps = dated(["a": 0, "s": 1, "b": 40 * 86_400])
+        for i in ps.indices { ps[i].screenshot = true }
+        let (c, _) = try await makeCleanup(ps, judge: FakeJudge(off: "off"))
+        let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
         await m.select(.pass("screenshots"))
-        #expect(m.decisions == ["a": .keep, "b": .keep])
+        #expect(m.decisions == ["a": .keep, "s": .keep, "b": .keep])
+        #expect(m.currentGroup?.photos.map(\.id) == ["b"])
         m.mark(["a"], .delete)  // user: delete
-        await c.recordVerdict("a", keepV)
-        await c.recordVerdict("b", dropV)
+        for (id, v) in [("a", keepV), ("s", dropV), ("b", dropV)] { await c.recordVerdict(id, v) }
         await m.refresh()
         #expect(m.decisions["a"] == .delete)  // touched stays
-        #expect(m.decisions["b"] == .delete)  // untouched follows the verdict
-        #expect(m.photos[0].verdict == keepV)
+        #expect(m.decisions["s"] == .delete)  // untouched follows the verdict
+        #expect(m.decisions["b"] == .keep)  // on screen: what the user sees is what Accept files
+        #expect(m.photos.first { $0.id == "a" }?.verdict == keepV)
+        await m.confirm()
+        #expect(m.pending == ["b": Pending(pass: "screenshots", keep: true)])
     }
 
     @Test func scoreLineExplainsLowQualityAndTheStar() async throws {
@@ -188,6 +193,36 @@ extension ReviewModel {
         await m.apply()
         #expect(m.status == "\(LibraryError.accessDenied)")
         #expect(m.pending.keys.sorted() == ["a"] && m.deleted.isEmpty)  // kept for the next Apply
+    }
+
+    @Test func deletedPhotosLeavePendingWhenTheKeepAlbumAddFails() async throws {
+        let lib = FakeLibrary(shots("a", "b"))
+        let c = Cleanup(library: AddFails(base: lib), judge: FakeJudge(), cacheDir: tempDir(), ignoreAlbums: [])
+        try await c.load()
+        let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
+        await m.select(.pass("screenshots"))
+        m.mark(["a"], .delete)
+        m.mark(["b"], .keep)
+        await m.confirmEverySection()
+        await m.apply()
+        #expect(lib.deletes.withLock { $0 } == [["a"]])
+        #expect(m.status == "\(LibraryError.failed("album refused"))")
+        #expect(m.pending == ["b": Pending(pass: "screenshots", keep: true)])
+    }
+
+    @Test func applyWarnsWhenTheExportIsNotConnected() async throws {
+        let (c, lib) = try await makeCleanup(shots("a"), judge: FakeJudge(off: "off"))
+        let unplugged = tempDir().appending(path: "disk")
+        let m = ReviewModel(
+            cleanup: c, exporter: Exporter(library: lib, destination: unplugged), dir: tempDir(),
+            defaults: freshDefaults())
+        await m.select(.pass("screenshots"))
+        m.mark(["a"], .delete)
+        await m.confirmEverySection()
+        await m.askApply()
+        #expect(
+            m.applyExportWarning
+                == "Your export isn’t connected, so Photos may hold the only copy. Connect it and run Export first.")
     }
 
     @Test func labels() async throws {
@@ -1347,4 +1382,22 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         m.click("n")
         #expect(m.why == nil && m.inspectorInfo() != nil)
     }
+}
+
+/// Deletes like `base`, but every album add fails.
+private struct AddFails: PhotoLibrary {
+    let base: FakeLibrary
+    func authorize() async -> String { await base.authorize() }
+    func photos() throws -> [Photo] { try base.photos() }
+    func vision(_ uuids: [String]) -> [String: VisionResult?] { base.vision(uuids) }
+    func add(album: String, uuids: [String]) throws -> Int { throw LibraryError.failed("album refused") }
+    func delete(uuids: [String]) throws -> Int { try base.delete(uuids: uuids) }
+    func exportable() throws -> [ExportItem] { try base.exportable() }
+    func exportName(_ uuid: String) -> String? { base.exportName(uuid) }
+    func export(_ uuid: String, stem: String, to dest: URL) async throws {
+        try await base.export(uuid, stem: stem, to: dest)
+    }
+    func importIndex() throws -> [LibraryShot] { try base.importIndex() }
+    func fileNames(_ uuid: String) -> Set<String> { base.fileNames(uuid) }
+    func pictureKey(_ uuid: String) -> [UInt8]? { base.pictureKey(uuid) }
 }

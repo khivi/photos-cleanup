@@ -38,3 +38,24 @@ import Testing
     let missing = loadExportDestination(defaults: defaults)
     #expect(missing?.missing == true && missing?.url.lastPathComponent == new.lastPathComponent)
 }
+
+@MainActor @Test func aMissingExportBookmarkKeepsItsFolderAndShowsNotConnected() async throws {
+    let defaults = freshDefaults()
+    let gone = tempDir()
+    try saveExportDestination(FolderBookmark(gone), defaults: defaults)
+    try FileManager.default.removeItem(at: gone)
+    let folder = try #require(loadExportDestination(defaults: defaults))
+    #expect(folder.missing)
+
+    let result = await launch(
+        library: FakeLibrary([Photo(uuid: "a")]), judge: FakeJudge(), settings: LaunchSettings(exportFolder: folder),
+        cacheDir: tempDir(), dir: tempDir(), defaults: freshDefaults())
+    guard case .loaded(let model, _) = result else {
+        Issue.record("expected loaded")
+        return
+    }
+    await model.refreshExport()
+    #expect(model.export.destination?.lastPathComponent == gone.lastPathComponent)
+    #expect(!model.export.connected)
+    #expect(model.applyExportWarning?.contains("isn’t connected") == true)
+}

@@ -276,7 +276,9 @@ public struct ImportScan: Sendable {
             guard !throughLink(d), let entries = try? fm.contentsOfDirectory(atPath: url.path),
                 entries.allSatisfy({ $0 == ".DS_Store" })
             else { continue }
-            try? fm.removeItem(at: url)
+            // unlink fails on a directory and rmdir on a non-empty one: anything added since the check stays.
+            unlink(url.appending(path: ".DS_Store").path)
+            rmdir(url.path)
         }
         return failed
     }

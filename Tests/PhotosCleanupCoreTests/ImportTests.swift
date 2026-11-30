@@ -333,3 +333,18 @@ private func contents(_ dir: URL) -> [String] {
     #expect(scan.apply().keys.contains(ImportScan.manifestPath))
     #expect(contents(outside).isEmpty)
 }
+
+@Test func importRemovesEmptiedFoldersWithoutDeletingWhatIsLeftInThem() async throws {
+    let root = tempDir()
+    let fm = FileManager.default
+    try jpeg(root.appending(path: "a/x.jpg"), 64, 48, taken: "2024:01:01 11:00:00")
+    try Data().write(to: root.appending(path: "a/.DS_Store"))
+    try jpeg(root.appending(path: "b/y.jpg"), 32, 32, taken: "2025:06:01 12:00:00", gray: 0.2)
+    try fm.createDirectory(at: root.appending(path: "b/.DS_Store"), withIntermediateDirectories: true)
+    try Data("mine".utf8).write(to: root.appending(path: "b/.DS_Store/keep.txt"))
+
+    #expect(try await Importer(library: FakeLibrary([])).scan(root).apply().isEmpty)
+    #expect(!fm.fileExists(atPath: root.appending(path: "a").path))
+    #expect(fm.fileExists(atPath: root.appending(path: "Import/b/y.jpg").path))
+    #expect(fm.fileExists(atPath: root.appending(path: "b/.DS_Store/keep.txt").path))
+}
