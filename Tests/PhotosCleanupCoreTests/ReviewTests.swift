@@ -112,8 +112,8 @@ extension ReviewModel {
         for (id, v) in [("a", keepV), ("s", dropV), ("b", dropV)] { await c.recordVerdict(id, v) }
         await m.refresh()
         #expect(m.decisions["a"] == .delete)  // touched stays
-        #expect(m.decisions["s"] == .delete)  // untouched follows the verdict
-        #expect(m.decisions["b"] == .keep)  // on screen: what the user sees is what Accept files
+        #expect(m.decisions["s"] == .delete)
+        #expect(m.decisions["b"] == .keep)
         #expect(m.photos.first { $0.id == "a" }?.verdict == keepV)
         await m.confirm()
         #expect(m.pending == ["b": Pending(pass: "screenshots", keep: true)])

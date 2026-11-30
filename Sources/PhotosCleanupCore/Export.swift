@@ -146,7 +146,7 @@ public actor Exporter {
         onDisk = filesOnDisk()
     }
 
-    /// A manifest row counts only while a file for its stem is still there: someone may have deleted it.
+    /// A manifest row counts only while a file for its stem is still there.
     func filesOnDisk() -> Set<String> {
         guard let destination else { return [] }
         let dirs = Set(manifest.entries.values.map { ($0.stem as NSString).deletingLastPathComponent })

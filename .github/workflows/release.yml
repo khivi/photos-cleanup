@@ -77,7 +77,6 @@ jobs:
 
   release:
     needs: version
-    # Signing and the tap only from master, whether called by ci.yml or dispatched.
     if: needs.version.outputs.skip == 'false' && github.ref == 'refs/heads/master'
     environment: release
     concurrency:

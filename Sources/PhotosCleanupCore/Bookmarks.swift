@@ -6,7 +6,6 @@ public struct FolderBookmark: Equatable, Sendable {
     public var data: Data
     /// The bookmark no longer resolves (folder deleted, drive unplugged). `url` is its last known path.
     public var missing: Bool
-    /// `startAccessingSecurityScopedResource()` said yes, so `release()` owes it a stop.
     private var accessing = false
 
     /// Starts access to `url` until `release()`.

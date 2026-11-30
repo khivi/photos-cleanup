@@ -278,7 +278,6 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     #expect(status["old/crop.jpg"]!.0 == .new)
 }
 
-/// A picked folder `root` and an empty `outside` folder beside it.
 private func rootAndOutside() throws -> (URL, URL) {
     let base = tempDir()
     let (root, outside) = (base.appending(path: "root"), base.appending(path: "outside"))
