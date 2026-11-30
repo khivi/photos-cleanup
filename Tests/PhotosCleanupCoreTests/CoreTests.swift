@@ -13,16 +13,16 @@ import Testing
         Photo(uuid: "movie", date: year(2024), isMovie: true),
         Photo(uuid: "fav", date: year(2024), favorite: true),
         Photo(uuid: "mine", date: year(2024), albums: ["Trip to Goa"]),  // the user's own album protects it
-        Photo(uuid: "smart", date: year(2024), albums: ["Selfies"]),  // Apple's smart album doesn't
+        Photo(uuid: "named", date: year(2024), albums: ["Screenshots"]),  // whatever the album's name
         Photo(uuid: "filed", date: year(2024), albums: ["Screenshots - Delete Me"]),  // nor a review album
         Photo(uuid: "undated"),
         Photo(uuid: "old", date: year(1990)),
     ]
     let ignore = loadIgnoreAlbums(dir: tempDir())
-    #expect(candidatePhotos(photos, ignoring: ignore).map(\.uuid) == ["plain", "smart", "filed", "undated", "old"])
+    #expect(candidatePhotos(photos, ignoring: ignore).map(\.uuid) == ["plain", "filed", "undated", "old"])
     #expect(candidatePhotos(photos, ignoring: ignore, kind: .screenshot).map(\.uuid) == ["shot"])
     #expect(
-        candidatePhotos(photos, ignoring: ignore, requireValidDate: true).map(\.uuid) == ["plain", "smart", "filed"])
+        candidatePhotos(photos, ignoring: ignore, requireValidDate: true).map(\.uuid) == ["plain", "filed"])
 }
 
 @Test func ignoreFilesAddAlbums() throws {
@@ -31,8 +31,8 @@ import Testing
         to: dir.appendingPathComponent("albums_ignore"), atomically: true, encoding: .utf8)
     try "Work\n".write(to: dir.appendingPathComponent("albums_ignore.local"), atomically: true, encoding: .utf8)
     let ignore = loadIgnoreAlbums(dir: dir)
-    #expect(ignore.isSuperset(of: ["Family", "Work", "Selfies", "Screenshots - Delete Me"]))
-    #expect(!ignore.contains("# a comment"))
+    #expect(ignore.isSuperset(of: ["Family", "Work", "Screenshots - Delete Me"]))
+    #expect(!ignore.contains("# a comment") && !ignore.contains("Screenshots"))
 }
 
 @Test func ignoreAlbumsRoundTrip() throws {
@@ -103,6 +103,23 @@ import Testing
     #expect(passVerdict("paperwork", shot)?.keep == true)
     #expect(passVerdict("screenshots", shot)?.keep == false)  // the Screenshots pass is untouched
     #expect(passVerdict("paperwork", Verdict(keep: false, kind: "receipt", reason: ""))?.keep == false)
+}
+
+@Test func pendingDropsLinesForUnknownPasses() throws {
+    let dir = tempDir()
+    try "bursts\ta\tdelete\nall\tb\tkeep\nbogus\tc\tdelete\nBursts\td\tdelete\n".write(
+        to: dir.appendingPathComponent("pending"), atomically: true, encoding: .utf8)
+    #expect(Set(loadPending(dir: dir).keys) == ["a", "b"])
+}
+
+@Test func cachedVerdictsDeleteOnlyKindsTheModelIsTrustedOn() async throws {
+    let verdicts = [
+        "doc": Verdict(keep: false, kind: "document", reason: ""),
+        "odd": Verdict(keep: false, kind: "bogus", reason: ""),
+        "receipt": Verdict(keep: false, kind: "receipt", reason: ""),
+    ]
+    let (c, _) = try await makeCleanup([], verdicts: verdicts)
+    #expect(await c.verdicts.mapValues(\.keep) == ["doc": true, "odd": true, "receipt": false])
 }
 
 // MARK: Passes over a Cleanup
@@ -341,6 +358,25 @@ private func atHours(_ hours: KeyValuePairs<String, Double>) -> [Photo] {
     #expect(try await c.apply(delete: ["a": "screenshots"], keep: ["b": "screenshots"]) == nil)
     #expect(lib.adds.withLock { $0 }.isEmpty)
     #expect(try await c.pass("screenshots").photos.map(\.photo.uuid).sorted() == ["a", "b"])
+}
+
+@Test func applyNeverDeletesAPhotoAFavoriteOrAnAlbumProtects() async throws {
+    let photos = [
+        Photo(uuid: "a"), Photo(uuid: "fav", favorite: true), Photo(uuid: "mine", albums: ["Trip to Goa"]),
+        Photo(uuid: "kept", albums: [Passes.keepAlbum]), Photo(uuid: "wedding", albums: ["Wedding"]),
+    ]
+    let all = Dictionary(uniqueKeysWithValues: photos.map { ($0.uuid, "bursts") })
+    let (c, lib) = try await makeCleanup(photos)
+    #expect(try await c.apply(delete: all, keep: [:])?.deleted == ["a"])
+    #expect(lib.deletes.withLock { $0 } == [["a"]])
+
+    let some = FakeLibrary(photos)
+    let off = Cleanup(
+        library: some, judge: FakeJudge(), cacheDir: tempDir(), ignoreAlbums: loadIgnoreAlbums(dir: tempDir()),
+        keepAlbumPhotos: false, safeAlbums: ["Wedding"])
+    try await off.load()
+    #expect(Set(try await off.apply(delete: all, keep: [:])?.deleted ?? []) == ["a", "mine"])
+    #expect(some.deletes.withLock { $0.map(Set.init) } == [["a", "mine"]])
 }
 
 @Test func applySkipsPhotosNoLongerInTheLibrary() async throws {

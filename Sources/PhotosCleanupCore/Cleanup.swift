@@ -155,6 +155,11 @@ public actor Cleanup {
         }
     }
 
+    func unprotected(_ p: Photo) -> Bool {
+        suggestable(p, ignoring: ignoreAlbums, keepAlbumPhotos: keepAlbumPhotos, safeAlbums: safeAlbums)
+            && !p.albums.contains(Passes.keepAlbum)
+    }
+
     /// Narrow Paperwork and Low Quality by the Vision analysis done so far, and its progress.
     func analysed(_ kind: String, _ photos: [Photo], threshold: Double) -> ([Photo], JobProgress) {
         let progress = startVision(photos)
@@ -458,9 +463,10 @@ public actor Cleanup {
 
     /// Deletes `delete` after one macOS confirmation (Photos keeps them in Recently Deleted for
     /// 30 days), then files `keep` into `Passes.keepAlbum`. Both map a uuid to its pass. nil when the
-    /// user cancels: nothing changes. Photos no longer in the library are skipped.
+    /// user cancels: nothing changes. Photos no longer in the library are skipped, and so are deletes
+    /// of favorites and photos an album protects, as in `candidates`.
     public func apply(delete: [String: String], keep: [String: String]) async throws -> Applied? {
-        let doomed = delete.keys.filter { byUUID[$0] != nil }
+        let doomed = delete.keys.filter { byUUID[$0].map(unprotected) ?? false }
         let kept = keep.keys.filter { byUUID[$0] != nil && delete[$0] == nil }
         let library = library
         if !doomed.isEmpty {
@@ -631,7 +637,8 @@ public actor Cleanup {
         var out: [String: Verdict] = [:]
         for row in readJSONLines(url) {
             if let uuid = row["uuid"] as? String, let keep = row["keep"] as? Bool, let kind = row["kind"] as? String {
-                out[uuid] = Verdict(keep: keep, kind: kind, reason: row["reason"] as? String ?? "")
+                out[uuid] = Verdict(
+                    keep: keep || !deletableKinds.contains(kind), kind: kind, reason: row["reason"] as? String ?? "")
             }
         }
         return out

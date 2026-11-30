@@ -8,6 +8,10 @@ import Vision
     import FoundationModels
 #endif
 
+// Spike (d3de461): deletes were only reliable on these kinds; labels, notes and documents
+// are often keepsakes the model calls "expired".
+let deletableKinds: Set<String> = ["receipt", "ticket", "tracking", "promo", "screenshot", "meme"]
+
 /// Keep/delete verdicts for photos.
 public protocol Judge: Sendable {
     /// Why verdicts can't run on this Mac, or nil. Checked once at startup.
@@ -79,10 +83,6 @@ public struct FoundationModelsJudge: Judge {
             usually not worth keeping. Warranties, IDs, serial numbers, passwords, handwritten \
             notes and anything still in the future usually are.
             """
-        // Spike (d3de461): deletes were only reliable on these kinds; labels, notes and documents
-        // are often keepsakes the model calls "expired".
-        static let deletable: Set<Kind> = [.receipt, .ticket, .tracking, .promo, .screenshot, .meme]
-
         static func day(_ date: Date?) -> String {
             guard let date else { return "unknown" }
             let f = ISO8601DateFormatter()
@@ -99,7 +99,8 @@ public struct FoundationModelsJudge: Judge {
                 "Today is \(today). This photo was taken on \(day(taken))."
                 Attachment(image)
             }.content
-            return Verdict(keep: a.keep || !deletable.contains(a.kind), kind: a.kind.rawValue, reason: a.summary)
+            let kind = a.kind.rawValue
+            return Verdict(keep: a.keep || !deletableKinds.contains(kind), kind: kind, reason: a.summary)
         }
     }
 #endif

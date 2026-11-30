@@ -5,7 +5,7 @@ import Testing
 
 private func shots(_ ids: String...) -> [Photo] { ids.map { Photo(uuid: $0, screenshot: true) } }
 private let keepV = Verdict(keep: true, kind: "receipt", reason: "r")
-private let dropV = Verdict(keep: false, kind: "junk", reason: "r")
+private let dropV = Verdict(keep: false, kind: "promo", reason: "r")
 
 extension ReviewModel {
     /// Accept on every section, top to bottom.
@@ -762,7 +762,8 @@ extension ReviewModel {
             m.accessibilityLabel(m.photos.first { $0.id == id }!, locale: en, timeZone: utc)
         }
         await m.select(.pass("screenshots"))
-        #expect(label("a").hasPrefix("Screenshot, January 1, 1970") && label("a").hasSuffix(", marked Remove, junk: r"))
+        #expect(
+            label("a").hasPrefix("Screenshot, January 1, 1970") && label("a").hasSuffix(", marked Remove, promo: r"))
         await m.select(.pass("videos"))
         #expect(label("v") == "Video, 0:05, Unknown date, marked Keep")
         await m.refreshCounts()
