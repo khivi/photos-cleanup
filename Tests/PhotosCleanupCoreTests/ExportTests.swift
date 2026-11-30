@@ -123,3 +123,35 @@ let utc = TimeZone(identifier: "UTC")!
     #expect(loadExportDestination(defaults: defaults)?.url.canonical == second.canonical)
     #expect(model.export.destination?.canonical == second.canonical)
 }
+
+@Test func manifestDropsStemsThatLeaveTheExport() {
+    let m = ExportManifest(tsv: "a\t1\t../victim/keep\nb\t1\t/abs/x\nc\t1\t2024/01/ok\n")
+    #expect(m.entries.keys.sorted() == ["c"])
+}
+
+@Test func fileNamesStayOneComponent() {
+    var m = ExportManifest()
+    for (id, name) in [("x", "../../escape"), ("y", "a/b"), ("z", "..")] {
+        let stem = m.stem(for: id, dir: "2024/01", name: name)
+        #expect(stem.hasPrefix("2024/01/"))
+        let rest = stem.dropFirst("2024/01/".count)
+        #expect(!rest.contains("/") && rest != ".." && rest != ".")
+    }
+}
+
+@Test func exporterIgnoresAPlantedStemOutsideTheExport() async throws {
+    let root = tempDir()
+    let dest = root.appending(path: "dest")
+    try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+    try "a\t1\t../victim/keep\n".write(
+        to: dest.appending(path: Exporter.manifestName), atomically: true, encoding: .utf8)
+    let victim = root.appending(path: "victim/keep.jpg")
+    try FileManager.default.createDirectory(at: victim.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("mine".utf8).write(to: victim)
+    let lib = FakeLibrary([Photo(uuid: "a", date: t0)])
+    lib.modified.withLock { $0 = ["a": 5] }
+
+    await Exporter(library: lib, destination: dest, timeZone: utc).run()
+    #expect(try Data(contentsOf: victim) == Data("mine".utf8))
+    #expect(try Data(contentsOf: dest.appending(path: "2024/01/a.jpg")) == Data("a".utf8))
+}

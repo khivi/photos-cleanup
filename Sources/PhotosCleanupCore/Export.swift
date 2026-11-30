@@ -9,7 +9,8 @@ public struct ExportManifest {
     public init(tsv: String = "") {
         for line in tsv.split(separator: "\n") {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard f.count == 3, let m = Double(f[1]) else { continue }
+            // A hand-edited or planted stem must not reach outside the export folder.
+            guard f.count == 3, let m = Double(f[1]), Self.isContained(f[2]) else { continue }
             record(id: String(f[0]), modified: m, stem: String(f[2]))
         }
     }
@@ -26,6 +27,8 @@ public struct ExportManifest {
     /// Case-insensitive, as APFS is.
     public mutating func stem(for id: String, dir: String, name: String) -> String {
         if let s = entries[id]?.stem { return s }
+        var name = name.replacing("/", with: "_").replacing(":", with: "_")
+        if ["", ".", ".."].contains(name) { name = id }
         var s = "\(dir)/\(name)"
         var n = 1
         while taken.contains(s.lowercased()) {
@@ -34,6 +37,11 @@ public struct ExportManifest {
         }
         taken.insert(s.lowercased())
         return s
+    }
+
+    /// Empty, absolute and `..` stems all have an empty, `.` or `..` component.
+    static func isContained(_ stem: Substring) -> Bool {
+        !stem.split(separator: "/", omittingEmptySubsequences: false).contains { ["", ".", ".."].contains($0) }
     }
 
     public mutating func record(id: String, modified: Double, stem: String) {
