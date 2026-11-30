@@ -88,13 +88,14 @@ Before you start, run the [sandbox check](#sandbox-check): `/run-app sandbox che
 3. It signs the app with Developer ID and the hardened runtime, notarizes it and staples the ticket. It fails if Apple does not accept it. The certificate and API key secrets are listed in `release.yml`.
 4. It creates the GitHub Release `v<version>` with `Photos-Cleanup-<version>.zip` attached.
 5. It writes `Casks/photos-cleanup.rb` in `khivi/homebrew-photos-cleanup` and removes the old formula. The cask exists only in `release.yml`; don't edit it in the tap.
-6. Replace the generated notes with notes for users: what changed for them, then how to upgrade. Run `gh release edit v<version> --notes-file <file>`.
+6. Its `store` job builds the App Store package with `scripts/app.sh store` and uploads it with `xcrun altool`. Submit the build for review in App Store Connect. If only the upload fails, use "Re-run failed jobs"; a full rerun skips because the release exists.
+7. Replace the generated notes with notes for users: what changed for them, then how to upgrade. Run `gh release edit v<version> --notes-file <file>`.
 
 The hardened runtime denies Photos access without the `com.apple.security.personal-information.photos-library` entitlement, even when System Settings allows the app. `scripts/app.sh` always signs with it, and with `com.apple.security.app-sandbox`.
 
 ### App Store build
 
-No CI job builds it yet. Run this on a Mac with the Apple Distribution and installer certificates in the keychain:
+`release.yml` builds and uploads it on every release. To build it by hand, run this on a Mac with the Apple Distribution and installer certificates in the keychain:
 
 ```bash
 SIGN_IDENTITY="Apple Distribution: Amit Khivesara (3WD7XPJ5M5)" \
