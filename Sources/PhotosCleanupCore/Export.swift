@@ -23,19 +23,19 @@ public struct ExportManifest {
     /// Exported, and unchanged since.
     public func isCurrent(id: String, modified: Double) -> Bool { entries[id]?.modified == modified }
 
-    /// The photo's stem: the one it has, else `dir/name`, numbered past another photo's.
-    /// Case-insensitive, as APFS is.
+    /// The photo's stem: the one it has, else `dir/name`, numbered past another photo's
+    /// stem or its `_edited` file. Case-insensitive, as APFS is.
     public mutating func stem(for id: String, dir: String, name: String) -> String {
         if let s = entries[id]?.stem { return s }
         var name = name.replacing("/", with: "_").replacing(":", with: "_")
         if ["", ".", ".."].contains(name) { name = id }
         var s = "\(dir)/\(name)"
         var n = 1
-        while taken.contains(s.lowercased()) {
+        while taken.contains(s.lowercased()) || taken.contains((s + "_edited").lowercased()) {
             s = "\(dir)/\(name) (\(n))"
             n += 1
         }
-        taken.insert(s.lowercased())
+        reserve(s)
         return s
     }
 
@@ -46,7 +46,12 @@ public struct ExportManifest {
 
     public mutating func record(id: String, modified: Double, stem: String) {
         entries[id] = (modified, stem)
+        reserve(stem)
+    }
+
+    mutating func reserve(_ stem: String) {
         taken.insert(stem.lowercased())
+        taken.insert((stem + "_edited").lowercased())
     }
 }
 
@@ -96,6 +101,8 @@ public actor Exporter {
     let calendar: Calendar
     private(set) var destination: URL?
     var manifest = ExportManifest()
+    /// Lowercased stems with a file in the destination, as of the last `refresh()`.
+    var onDisk: Set<String> = []
     var items: [ExportItem] = []
     var running = false
     var done = 0
@@ -124,6 +131,7 @@ public actor Exporter {
         guard !running else { return }
         destination = url
         manifest = Self.readManifest(url)
+        onDisk = filesOnDisk()
         failed = [:]
     }
 
@@ -135,6 +143,35 @@ public actor Exporter {
         }
         let lib = library
         items = try await offload { try lib.exportable() }
+        onDisk = filesOnDisk()
+    }
+
+    /// A manifest row counts only while a file for its stem is still there: someone may have deleted it.
+    func filesOnDisk() -> Set<String> {
+        guard let destination else { return [] }
+        let dirs = Set(manifest.entries.values.map { ($0.stem as NSString).deletingLastPathComponent })
+        var out: Set<String> = []
+        for dir in dirs {
+            let path = destination.appending(path: dir).path
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+            for name in names {
+                var key = "\(dir)/\((name as NSString).deletingPathExtension)".lowercased()
+                out.insert(key)
+                if key.hasSuffix("_edited") {
+                    key.removeLast("_edited".count)
+                    out.insert(key)
+                }
+            }
+        }
+        return out
+    }
+
+    func isHeld(_ id: String, in files: Set<String>) -> Bool {
+        manifest.entries[id].map { files.contains($0.stem.lowercased()) } ?? false
+    }
+
+    func isCurrent(_ item: ExportItem) -> Bool {
+        manifest.isCurrent(id: item.uuid, modified: item.modified) && isHeld(item.uuid, in: onDisk)
     }
 
     public var status: ExportStatus {
@@ -142,7 +179,7 @@ public actor Exporter {
         s.destination = destination
         if let destination {
             s.connected = FileManager.default.fileExists(atPath: destination.path)
-            s.exported = items.count { manifest.isCurrent(id: $0.uuid, modified: $0.modified) }
+            s.exported = items.count(where: isCurrent)
             s.pending = items.count - s.exported
             if s.connected {
                 s.lastExport =
@@ -164,7 +201,9 @@ public actor Exporter {
 
     /// How many of these photos the export doesn't hold yet, in any version.
     public func missing(_ uuids: [String]) -> Int {
-        destination == nil ? 0 : uuids.count { manifest.entries[$0] == nil }
+        guard destination != nil else { return 0 }
+        let files = filesOnDisk()
+        return uuids.count { !isHeld($0, in: files) }
     }
 
     /// Runs `run()` in the background; `stop()` ends it once the photos in flight finish.
@@ -188,7 +227,7 @@ public actor Exporter {
             failed["library"] = "\(error)"
             return
         }
-        let todo = items.filter { !manifest.isCurrent(id: $0.uuid, modified: $0.modified) }
+        let todo = items.filter { !isCurrent($0) }
         (done, total) = (0, todo.count)
         let lib = library
         await withTaskGroup(of: (ExportItem, String, String?).self) { group in
@@ -216,6 +255,7 @@ public actor Exporter {
                     failed[stem] = error
                 } else {
                     manifest.record(id: item.uuid, modified: item.modified, stem: stem)
+                    onDisk.insert(stem.lowercased())
                 }
                 done += 1
                 if done % 100 == 0 { save() }

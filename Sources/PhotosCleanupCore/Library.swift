@@ -167,7 +167,7 @@ public struct PhotoKitLibrary: PhotoLibrary {
 
     public func delete(uuids: [String]) throws -> Int {
         try requireAccess()
-        let found = Array(assets(uuids).values)
+        let found = assets(uuids).values.filter { $0.sourceType.contains(.typeUserLibrary) }
         guard !found.isEmpty else { return 0 }
         do {
             try PHPhotoLibrary.shared().performChangesAndWait {

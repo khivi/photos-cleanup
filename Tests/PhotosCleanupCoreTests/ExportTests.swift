@@ -155,3 +155,46 @@ let utc = TimeZone(identifier: "UTC")!
     #expect(try Data(contentsOf: victim) == Data("mine".utf8))
     #expect(try Data(contentsOf: dest.appending(path: "2024/01/a.jpg")) == Data("a".utf8))
 }
+
+@Test func stemsNeverShareAFileWithAnotherPhotosEdit() {
+    var m = ExportManifest()
+    #expect(m.stem(for: "a", dir: "2024/01", name: "IMG_0001") == "2024/01/IMG_0001")
+    #expect(m.stem(for: "b", dir: "2024/01", name: "IMG_0001_edited") == "2024/01/IMG_0001_edited (1)")
+    #expect(m.stem(for: "c", dir: "2024/02", name: "IMG_0002_edited") == "2024/02/IMG_0002_edited")
+    #expect(m.stem(for: "d", dir: "2024/02", name: "IMG_0002") == "2024/02/IMG_0002 (1)")
+    var read = ExportManifest(tsv: "a\t1\t2024/01/IMG_0001\n")
+    #expect(read.stem(for: "b", dir: "2024/01", name: "img_0001_EDITED") == "2024/01/img_0001_EDITED (1)")
+}
+
+@Test func stemsCollideAcrossUnicodeNormalization() {
+    var m = ExportManifest()
+    #expect(m.stem(for: "a", dir: "2024/01", name: "Jos\u{e9}") == "2024/01/Jos\u{e9}")
+    #expect(m.stem(for: "b", dir: "2024/01", name: "Jose\u{301}") == "2024/01/Jose\u{301} (1)")
+}
+
+@Test func exporterReexportsFilesDeletedFromTheExport() async throws {
+    let lib = FakeLibrary([Photo(uuid: "a", date: t0), Photo(uuid: "b", date: t0)])
+    let dest = tempDir()
+    let ex = Exporter(library: lib, destination: dest, timeZone: utc)
+    await ex.run()
+    let file = dest.appending(path: "2024/01/a.jpg")
+    try FileManager.default.removeItem(at: file)
+    #expect(FileManager.default.fileExists(atPath: dest.appending(path: Exporter.manifestName).path))
+    #expect(await ex.missing(["a", "b"]) == 1)
+
+    lib.exported.withLock { $0 = [] }
+    let fresh = Exporter(library: lib, destination: dest, timeZone: utc)
+    #expect(await fresh.missing(["a", "b"]) == 1)
+    try await fresh.refresh()
+    #expect(await fresh.status.pending == 1)
+    await fresh.run()
+    #expect(lib.exported.withLock { $0 } == ["a"])
+    #expect(try Data(contentsOf: file) == Data("a".utf8))
+    #expect(await fresh.missing(["a", "b"]) == 0)
+    #expect(await fresh.status.pending == 0)
+
+    try FileManager.default.removeItem(at: file)
+    lib.exported.withLock { $0 = [] }
+    await ex.run()
+    #expect(lib.exported.withLock { $0 } == ["a"])
+}
