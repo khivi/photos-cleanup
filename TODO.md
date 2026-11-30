@@ -49,6 +49,7 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply to Photos… keeps "Apply" (it deletes and files Keeps); Delete in Photos… keeps "delete" (it only deletes).
 
 - [ ] **Import screenshot**, when a page needs one: from a sample folder with a neutral path (the demo's is under `.build/`).
+- [ ] **Delete in Photos… re-checks Delete Me albums.** `Cleanup.delete` uses album membership from launch, so a photo moved out of a Delete Me album in Photos since then is still deleted (it is in the list and the macOS prompt). Needs a `PhotoLibrary` method that fetches the current members of the waiting albums, plus its fake.
 
 Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
 

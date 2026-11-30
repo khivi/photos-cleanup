@@ -11,7 +11,7 @@
 scripts/app.sh run
 ```
 
-It builds `.build/Photos Cleanup.app`, signs it ad hoc and opens it. The ad hoc build is "Photos Cleanup Dev" (`com.khivi.photos-cleanup.dev`), so it has its own sandbox container (`~/Library/Containers/com.khivi.photos-cleanup.dev`) and Photos access, apart from the release. Its output goes to `/tmp/photos-cleanup-app.log`.
+It builds `.build/Photos Cleanup.app`, signs it ad hoc and opens it. The ad hoc build is "Photos Cleanup Dev" (`com.khivi.photos-cleanup.dev`), so it has its own sandbox container (`~/Library/Containers/com.khivi.photos-cleanup.dev`) and Photos access, apart from the release. Its output goes to `.build/photos-cleanup-app.log`.
 macOS asks for Photos access once for "Photos Cleanup Dev".
 A bare binary started from a shell never gets its window in front, so always run the app as a bundle.
 
@@ -33,7 +33,7 @@ Put each rule the app follows in `PhotosCleanupCore`, where these tests reach it
 scripts/app.sh smoke
 ```
 
-It builds and opens "Photos Cleanup Dev", then waits for the `Loaded:` line in `/tmp/photos-cleanup-app.log`. It quits the app and exits 0 when the library loads. It exits 1 if the app quits first, or if no `Loaded:` line appears in `SMOKE_TIMEOUT` seconds (default 120). A timeout usually means no Photos access.
+It builds and opens "Photos Cleanup Dev", then waits for the `Loaded:` line in `.build/photos-cleanup-app.log`. It quits the app and exits 0 when the library loads. It exits 1 if the app quits first, or if no `Loaded:` line appears in `SMOKE_TIMEOUT` seconds (default 120). A timeout usually means no Photos access.
 It only reads the library. CI cannot run it, because it needs a Photos library and Photos access.
 
 ### Driving the app
