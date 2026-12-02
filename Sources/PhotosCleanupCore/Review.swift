@@ -661,6 +661,12 @@ public final class ReviewModel {
         }
     }
 
+    /// A double-click: selects `id` alone and toggles it between Keep and Remove, as ⌫ does.
+    public func doubleTapped(_ id: String) {
+        click(id)
+        markSelection(toggled)
+    }
+
     /// Space: opens the preview of the anchor photo, or closes it. Needs exactly one selected photo.
     public func togglePreview() {
         previewing = !previewing && selected.count == 1 && anchor != nil

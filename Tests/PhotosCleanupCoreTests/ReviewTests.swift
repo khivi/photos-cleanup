@@ -100,6 +100,18 @@ extension ReviewModel {
         #expect(m.decisions["b"] == .delete)
     }
 
+    @Test func doubleTappedTogglesOnlyThatPhoto() async throws {
+        let (c, _) = try await makeCleanup(shots("a", "b"), judge: FakeJudge(off: "off"))
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("screenshots"))
+        m.click("a")
+        m.click("b", toggle: true)
+        m.doubleTapped("b")
+        #expect(m.decisions == ["a": .keep, "b": .delete] && m.selected == ["b"])
+        m.doubleTapped("b")
+        #expect(m.decisions["b"] == .keep)
+    }
+
     @Test func refreshKeepsTouchedAndTheShownSectionAndFollowsVerdictsElsewhere() async throws {
         var ps = dated(["a": 0, "s": 1, "b": 40 * 86_400])
         for i in ps.indices { ps[i].screenshot = true }

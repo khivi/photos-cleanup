@@ -435,6 +435,9 @@ struct ReviewScreen: View {
             onTap: {
                 focused = true  // keys go to the grid, not the ScrollView's own arrow scrolling
                 let mods = NSEvent.modifierFlags
+                if NSApp.currentEvent?.clickCount == 2, mods.isDisjoint(with: [.shift, .command]) {
+                    return model.doubleTapped(p.id)
+                }
                 model.click(p.id, extend: mods.contains(.shift), toggle: mods.contains(.command))
             }
         )
