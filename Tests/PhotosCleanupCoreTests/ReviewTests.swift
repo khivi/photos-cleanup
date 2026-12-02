@@ -883,11 +883,14 @@ extension ReviewModel {
         await m.select(.pass("low-quality"))
         #expect(m.groups.count == 3)
 
+        m.mark(["a"], .keep)
+        m.mark(["u"], .unsure)
         let gs = Period.month.sections(photos, timeZone: utc)
         #expect(gs.map(\.best) == ["2026-10", "2024-03", "unknown"])
         #expect(
             gs.map { m.header($0, locale: en, timeZone: utc) } == [
-                "October 2026 · 2", "March 2024 · 1", "Unknown date · 1",
+                "October 2026 · 2 · keeping 1 · removing 1", "March 2024 · 1 · keeping 0 · removing 1",
+                "Unknown date · 1 · keeping 0 · removing 0 · 1 unsure",
             ])
         #expect(m.photos.map(\.id) == m.groups.flatMap(\.photos).map(\.id))  // arrow order is the display order
 

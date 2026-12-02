@@ -1402,7 +1402,8 @@ extension ReviewModel {
 // MARK: Section headers
 
 extension ReviewModel {
-    /// A section header: "October 2026 · 214" for a month, "Q3 2024" or "2024" for a quarter or year; in Bursts and Similar
+    /// A section header: "October 2026 · 214" for a month, "Q3 2024" or "2024" for a quarter or year, then in a pass
+    /// "keeping 200 · removing 14"; in Bursts and Similar
     /// "Jan 1, 2024 · keeping 1 · removing 5 similar photos", counted over the whole group.
     public func header(_ g: BurstGroup, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         if view == .pending { return "\(g.best) · \(g.photos.count.formatted(.number.locale(locale)))" }
@@ -1427,7 +1428,14 @@ extension ReviewModel {
             default: base.year().month(.wide)
             }
         let when = g.photos.compactMap(\.date).first.map { $0.formatted(style) } ?? "Unknown date"
-        return "\(when) · \(g.photos.count.formatted(.number.locale(locale)))"
+        let count = "\(when) · \(g.photos.count.formatted(.number.locale(locale)))"
+        guard inPass else { return count }
+        let n = { (d: Decision) in g.photos.count { self.decisions[$0.id] == d } }
+        let fmt = { (x: Int) in x.formatted(.number.locale(locale)) }
+        return [
+            count, "keeping \(fmt(n(.keep)))", "removing \(fmt(n(.delete)))",
+            n(.unsure) > 0 ? "\(fmt(n(.unsure))) unsure" : nil,
+        ].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
