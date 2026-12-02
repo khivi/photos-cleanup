@@ -1634,29 +1634,17 @@ extension ReviewModel {
     }
 
     /// Each status with files in the scan, in `ImportStatus` order: ("in library", 12804).
+    /// In Photos: matched to a library photo, or a copy or Live Photo video of one. Not in Photos: a
+    /// photo or video to import. Other files: the rest, which stay where they are.
     public var importStatusCounts: [(status: String, count: Int)] {
         guard let s = importScan else { return [] }
-        return ImportStatus.allCases.map { (Self.importLabel($0), s.count($0)) }.filter { $0.1 > 0 }
-    }
-
-    /// The Import screen's name for a status; `rawValue` stays the CLI's and the report's.
-    static func importLabel(_ s: ImportStatus) -> String {
-        switch s {
-        case .inLibrary: "Already in Photos"
-        case .inLibraryByFileDate: "Already in Photos, matched by file date"
-        case .inLibraryByName: "Already in Photos, matched by name"
-        case .copy: "Copy of another file here"
-        case .sameShot: "Same shot as another file here"
-        case .liveVideo: "Live Photo video"
-        case .new: "Not in Photos"
-        case .newCheckDate: "Not in Photos, date to check"
-        case .newUndated: "Not in Photos, no date"
-        case .unreadable: "Can’t be read"
-        case .libraryCache: "Photos library cache"
-        case .skipped: "Skipped"
-        case .other: "Not a photo or video"
-        case .removed: "Removed from Photos since"
-        }
+        let ids = ImportScan.libraryIDs(s.rows)
+        let inPhotos = s.rows.count { ids[$0.rel] != nil || $0.status == .libraryCache }
+        let newFiles = s.rows.count { ids[$0.rel] == nil && ($0.status.isNew || $0.status == .liveVideo) }
+        return [
+            ("In Photos", inPhotos), ("Not in Photos", newFiles), ("Other files", s.rows.count - inPhotos - newFiles),
+        ]
+        .filter { $0.1 > 0 }
     }
 
     /// The confirmation's text: what the sort moves where.

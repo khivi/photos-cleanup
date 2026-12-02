@@ -36,7 +36,7 @@ struct ExportView: View {
                 }
             } footer: {
                 Text(
-                    "Originals, edits and Live Photo videos go into folders by year and month. Downloads iCloud originals. Never deletes from the destination."
+                    "Copies every photo and video into a folder per month, such as 2014/05, and undated photos into undated. An edit is saved beside its original as IMG_0001_edited, and a Live Photo’s video beside its photo. Later runs copy only what’s new or changed. Photos kept only in iCloud download first, so the first run can take hours. Nothing in the export is deleted, even after you delete the photo in Photos."
                 )
                 .foregroundStyle(.secondary)
             }

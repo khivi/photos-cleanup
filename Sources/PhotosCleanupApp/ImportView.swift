@@ -106,6 +106,7 @@ struct ImportView: View {
                             }
                         }
                         .disabled(!model.canSortImport && (demoDirectory != nil || model.importInbox == nil))
+                        .help(model.canSortImport ? "" : "Nothing to move: the new files are already in Import.")
                         .keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("import-start")
                     }
@@ -116,7 +117,7 @@ struct ImportView: View {
                     }
                 } footer: {
                     Text(
-                        "Already in Photos: in your library, or a copy of a file that is. Delete it once you've checked. Import: to bring into Photos. Check date, beside Import: files without a camera date, which Photos would date by when the file was copied; import them on their own and fix their dates. Removed: imported once, then merged or deleted in Photos; never brought back. After importing, check again: imported files move to Already in Photos."
+                        "Import moves new files into Import, files you already have into Already in Photos, and files with no camera date into Check date. After importing in Photos, click Check Again."
                     )
                     .foregroundStyle(.secondary)
                 }
