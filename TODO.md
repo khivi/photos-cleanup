@@ -42,15 +42,9 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313), submitted the same day, was Ready for Distribution by 2026-12-01. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
 
 - [ ] Check the store install of 0.12.0: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
-- [ ] Turn on the `store` job in `release.yml`. It signs from `MACOS_CERT_P12`, so merge only after step 3:
-  1. In App Store Connect, Users and Access, Integrations: check that the role of key `NOTARY_KEY_ID` may upload builds (App Manager or Developer). Otherwise make a new key and replace the three `NOTARY_*` secrets.
-  2. In Keychain Access, select "Developer ID Application", "Apple Distribution" and "3rd Party Mac Developer Installer" (all Amit Khivesara) and export them together as one `release.p12`.
-  3. Replace both in fnox profile `release`, then in GitHub:
-     `base64 -i release.p12 | ~/.claude/skills/fnox/fnox-set.sh MACOS_CERT_P12 release`,
-     `~/.claude/skills/fnox/fnox-set.sh MACOS_CERT_PASSWORD release` (the export password),
-     then from this repo `fnox exec -P release -- sh -c 'printf %s "$MACOS_CERT_P12" | gh secret set MACOS_CERT_P12 && printf %s "$MACOS_CERT_PASSWORD" | gh secret set MACOS_CERT_PASSWORD'` (stdin, so the values stay out of `ps`). Then `trash release.p12`.
-  4. Bump `CFBundleShortVersionString` in the same PR, since `release.yml` skips a released version. After merge, watch the `store` job; if only it fails, use "Re-run failed jobs".
-  5. In App Store Connect, add the uploaded build to a new version and submit it for review.
+- [ ] First run of the `store` job, with 0.12.1. The API key (Developer role) and `MACOS_CERT_P12` (all three identities) are ready.
+  1. After the merge, watch the `store` job; if only it fails, use "Re-run failed jobs".
+  2. In App Store Connect, add the uploaded build to version 0.12.1, paste its What's New from `docs/app-store/listing.md`, and submit it for review.
 
 ## UX
 
