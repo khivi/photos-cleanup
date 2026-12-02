@@ -15,9 +15,18 @@ struct ImportView: View {
             VStack(spacing: 0) {
                 List(selection: $model.importFolder) {
                     ForEach(model.importFolders, id: \.self) { url in
-                        VStack(alignment: .leading) {
-                            Text(url.lastPathComponent)
-                            Text(model.importFolderCounts(url)).font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(url.lastPathComponent)
+                                Text(model.importFolderCounts(url)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Remove from List", systemImage: "xmark.circle.fill") {
+                                model.removeImportFolder(url)
+                            }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+                            .help("Remove from List. The folder itself stays on disk.")
+                            .disabled(model.importBusy != nil)
                         }
                         .help(model.pathLabel(url))
                         .tag(url)
