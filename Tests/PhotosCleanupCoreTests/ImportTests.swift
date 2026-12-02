@@ -128,6 +128,20 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     #expect((again.fromDone, again.toRemoved) == (0, 2))
 }
 
+@MainActor @Test func importIsOffOnceEverythingIsInPhotos() async throws {
+    let taken = exifFormatter("yyyy:MM:dd HH:mm:ss").date(from: "2024:01:01 10:00:00")!
+    let lib = FakeLibrary([Photo(uuid: "A", date: taken)])
+    lib.sizes.withLock { $0 = ["A": (64, 48)] }
+    let root = tempDir()
+    try jpeg(root.appending(path: "a.jpg"), 64, 48, taken: "2024:01:01 10:00:00")
+    let (cleanup, _) = try await makeCleanup([], library: lib)
+    let m = ReviewModel(cleanup: cleanup, importer: Importer(library: lib), dir: tempDir(), defaults: freshDefaults())
+    await m.addImportFolder(root)
+    #expect(m.canImport)  // a.jpg still to move to Already in Photos
+    await m.sortImportFolder()
+    #expect(!m.canImport)
+}
+
 @MainActor @Test func importScreenChecksSortsAndRemembersFolders() async throws {
     let taken = exifFormatter("yyyy:MM:dd HH:mm:ss").date(from: "2024:01:01 10:00:00")!
     let lib = FakeLibrary([Photo(uuid: "A", date: taken)])
@@ -141,7 +155,7 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     let defaults = freshDefaults()
     let m = ReviewModel(cleanup: cleanup, importer: Importer(library: lib), dir: settings, defaults: defaults)
     await m.select(.importFolders)
-    #expect(m.importStatusCounts.isEmpty && m.windowSubtitle.isEmpty)
+    #expect(m.importStatusCounts.isEmpty && m.windowSubtitle.isEmpty && !m.canImport)
 
     await m.addImportFolder(root)
     #expect(m.importScan?.newCount == 2 && m.importScan?.moves.count == 3)
@@ -155,7 +169,7 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     await m.sortImportFolder()
     #expect(m.status == "Moved 3 of 3 files.")
     #expect(m.importInbox?.lastPathComponent == "Not in Photos")
-    #expect(m.importScan?.newCount == 2 && m.importScan?.moves.isEmpty == true)
+    #expect(m.importScan?.newCount == 2 && m.importScan?.moves.isEmpty == true && m.canImport)
     #expect(!m.canSortImport)
 
     #expect(m.deleteKeyLabel == "Remove from List" && m.canDeleteKey)

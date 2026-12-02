@@ -73,14 +73,37 @@ struct ImportView: View {
         } message: {
             Text(model.importSortPreview + "\n\nFiles move within the folder. Nothing is deleted.")
         }
-        .alert(ReviewModel.importNextTitle, isPresented: $showingNext) {
-            if demoDirectory == nil, let inbox = model.importInbox {
-                Button("Open in Photos") { openInPhotos(inbox) }
+        .sheet(isPresented: $showingNext) { nextSteps }
+    }
+
+    /// After the sort: the 3 folders and what to do with each, since Photos does the import.
+    private var nextSteps: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ReviewModel.importNextTitle).font(.headline)
+            Text(ReviewModel.importNextIntro)
+            ForEach(ReviewModel.importNextFolders, id: \.folder) { f in
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(f.folder, systemImage: "folder").bold()
+                    Text(f.what).foregroundStyle(.secondary)
+                }
             }
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(ReviewModel.importNextSteps)
+            Text(ReviewModel.importNextOutro)
+            HStack {
+                Button("Show in Finder") { if let url = model.importFolder { NSWorkspace.shared.open(url) } }
+                Spacer()
+                Button("Done") { showingNext = false }.keyboardShortcut(.cancelAction)
+                if demoDirectory == nil, let inbox = model.importInbox {
+                    Button("Open in Photos") {
+                        openInPhotos(inbox)
+                        showingNext = false
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20)
+        .frame(width: 440)
     }
 
     @ViewBuilder private var detail: some View {
@@ -103,11 +126,12 @@ struct ImportView: View {
                             .disabled(!model.canCheckImport)
                             .accessibilityIdentifier("import-check")
                         Spacer()
-                        // Already sorted: it only shows how to import in Photos.
+                        // Already sorted: it only shows how to finish in Photos.
                         Button("Import…") {
                             if model.canSortImport { confirmingSort = true } else { showingNext = true }
                         }
-                        .disabled(!model.canSortImport && model.importInbox == nil)
+                        .disabled(!model.canImport)
+                        .help(model.canImport ? "" : "Nothing to import: everything in this folder is in Photos.")
                         .keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("import-start")
                     }

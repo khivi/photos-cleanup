@@ -1607,6 +1607,8 @@ extension ReviewModel {
     }
 
     public var importScan: ImportScan? { importFolder.flatMap { importScans[$0] } }
+    /// Files to move, or new ones still waiting to be imported in Photos.
+    public var canImport: Bool { canSortImport || (importScan?.newCount ?? 0) > 0 }
     public var canSortImport: Bool { importBusy == nil && !(importScan?.moves.isEmpty ?? true) }
     public var canCheckImport: Bool { importBusy == nil && importFolder.map { !isMissing($0) } ?? false }
     public var importChecking: Bool { importBusy != nil && importBusy == importFolder }
@@ -1670,17 +1672,14 @@ extension ReviewModel {
 
     public static let importNextTitle = "Finish the Import in Photos"
     /// The app never adds to the library: Photos imports, with its own duplicate check.
-    public static let importNextSteps = """
-        Photos Cleanup sorted the folder into 3 folders. It doesn’t add photos to your library.
-
-        Not in Photos: import it in Photos. Click Open in Photos, then Import All New Items.
-
-        Check date: no camera date. Import these on their own, then fix their dates in Photos.
-
-        Already in Photos: you have these. Delete the folder once you’ve checked it.
-
-        After importing, click Check Again here.
-        """
+    public static let importNextIntro =
+        "Photos Cleanup sorted the folder into 3 folders. It doesn’t add photos to your library."
+    public static let importNextFolders: [(folder: String, what: String)] = [
+        ("Not in Photos", "Import it in Photos: click Open in Photos, then Import All New Items."),
+        ("Check date", "No camera date. Import these on their own, then fix their dates in Photos."),
+        ("Already in Photos", "You have these. Delete the folder once you’ve checked it."),
+    ]
+    public static let importNextOutro = "After importing, click Check Again here."
 }
 
 /// The saved settings the app applies at launch.
