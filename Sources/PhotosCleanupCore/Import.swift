@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 
 // Import sorts a folder of old photos against the library. It never writes to the library: it
 // moves files within the folder, into Already in Photos/ (in the library, or a copy of a file that
-// is) and Import/ (to drag into Photos), paths mirrored. A rerun moves what Import/ now has in the
-// library to Already in Photos/, and what that has that the library lacks back to Import/.
-// Older versions named it Done/; a rerun moves what Done/ holds into Already in Photos/ or Import/.
+// is) and Not in Photos/ (to import in Photos), paths mirrored. A rerun moves what Not in Photos/
+// now has in the library to Already in Photos/, and what that has that the library lacks back.
+// Older versions named them Done/ and Import/; a rerun moves what those hold into the new folders.
 // Already in Photos/manifest.tsv: the library photo each file there stands for. A file with a row is
 // never matched again while that photo is in the library. A skipped folder (a library
 // export) is never moved, and never new, nor are its photos' copies elsewhere: it still holds
@@ -28,7 +28,7 @@ public enum ImportStatus: String, CaseIterable, Sendable {
     case libraryCache = "library cache"
     case skipped
     case other
-    /// In Already in Photos/ for a library photo since removed (merged or deleted): goes to Removed/, never back to Import/.
+    /// In Already in Photos/ for a library photo since removed (merged or deleted): goes to Removed/, never back to Not in Photos/.
     case removed = "removed from library"
 
     public var isInLibrary: Bool { [.inLibrary, .inLibraryByFileDate, .inLibraryByName].contains(self) }
@@ -70,10 +70,16 @@ public struct ImportMove: Sendable, Equatable {
 
 /// One folder's check: every file's status, and the moves that sort it.
 public struct ImportScan: Sendable {
-    /// Beside Import/, not in it: dragging Import/ into Photos must not take files it would misdate.
+    /// Beside Not in Photos/, not in it: importing that folder must not take files Photos would misdate.
     public static let checkDate = "Check date/"
-    /// Waiting to be imported: Import/ and Check date/.
-    static func isWaiting(_ rel: String) -> Bool { rel.hasPrefix("Import/") || rel.hasPrefix(checkDate) }
+    /// Photos and videos to import in Photos.
+    public static let notInPhotos = "Not in Photos/"
+    /// The old name for `notInPhotos`.
+    static let oldImport = "Import/"
+    /// Waiting to be imported: Not in Photos/ (or the old Import/) and Check date/.
+    static func isWaiting(_ rel: String) -> Bool {
+        rel.hasPrefix(notInPhotos) || rel.hasPrefix(oldImport) || rel.hasPrefix(checkDate)
+    }
     /// Files whose photo was in the library and was removed from it; the scan never moves them again.
     static let removed = "Removed/"
     /// Files in the library, or copies of one.
@@ -157,13 +163,13 @@ public struct ImportScan: Sendable {
     public var toDone: Int { moves.count { $0.to.hasPrefix(Self.inPhotos) } }
     public var toImport: Int { moves.count { Self.isWaiting($0.to) } }
     public var toRemoved: Int { moves.count { $0.to.hasPrefix(Self.removed) } }
-    /// Moves from Already in Photos/ back to Import/: files no match ever recorded as imported.
+    /// Moves from Already in Photos/ back to Not in Photos/: files no match ever recorded as imported.
     public var fromDone: Int { moves.count { Self.isDone($0.from) && Self.isWaiting($0.to) } }
 
     static func isSkipped(_ rel: String, _ skip: [String]) -> Bool { skip.contains { rel.hasPrefix($0 + "/") } }
 
     /// Done: in the library, or a copy of a file that is; a Photos library package only whole.
-    /// Not done: a photo or video Photos can read goes to Import/, its sidecar with it; the rest stays.
+    /// Not done: a photo or video Photos can read goes to Not in Photos/, its sidecar with it; the rest stays.
     static func plan(_ rows: [ImportRow], skip: [String]) -> [ImportMove] {
         let byRel = Dictionary(rows.map { ($0.rel, $0) }, uniquingKeysWith: { a, _ in a })
         let byStem = Dictionary(grouping: rows.filter { $0.isImage || $0.isMovie }, by: \.stem)
@@ -211,12 +217,10 @@ public struct ImportScan: Sendable {
             guard let r = byRel[u] ?? rows.first(where: { unit($0.rel) == u }), !isSkipped(r.rel, skip),
                 !u.hasPrefix(removed)
             else { continue }
-            let inImport = isWaiting(u)
+            let inImport = u.hasPrefix(notInPhotos) || u.hasPrefix(checkDate)
             let inDone = u.hasPrefix(inPhotos)
             let prefix =
-                u.hasPrefix(checkDate)
-                ? checkDate.count
-                : inImport ? "Import/".count : inDone ? inPhotos.count : u.hasPrefix(oldDone) ? oldDone.count : 0
+                [checkDate, notInPhotos, oldImport, inPhotos, oldDone].first { u.hasPrefix($0) }?.count ?? 0
             let rel = String(u.dropFirst(prefix))
             if d {
                 if !inDone { moves.append(ImportMove(from: u, to: inPhotos + rel)) }
@@ -226,7 +230,7 @@ public struct ImportScan: Sendable {
                 // From Already in Photos/ too: a photo there is not in the library (deleted since, or sorted by an
                 // older matcher), and its copies elsewhere wait on it.
                 // A Live Photo's video goes next to its still, where Photos pairs them.
-                let dest = needsCheck(r) ? checkDate : "Import/"
+                let dest = needsCheck(r) ? checkDate : notInPhotos
                 moves.append(ImportMove(from: u, to: dest + rel.replacingOccurrences(of: "/Live Videos/", with: "/")))
             }
         }
@@ -242,7 +246,7 @@ public struct ImportScan: Sendable {
         }
     }
 
-    /// Makes the moves, then drops folders they emptied; Already in Photos/, Import/, Check date/, Removed/
+    /// Makes the moves, then drops folders they emptied; Already in Photos/, Not in Photos/, Check date/, Removed/
     /// and skipped folders stay.
     /// Rewrites its manifest for what Already in Photos/ now holds, and drops Done/'s, whose rows it
     /// carries over. Returns the moves that failed, with why.
@@ -283,7 +287,8 @@ public struct ImportScan: Sendable {
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
             .map { String($0.path.dropFirst(root.path.count + 1)) }
             .filter { d in
-                ![Self.inPhotos, "Import/", Self.checkDate, Self.removed].map { String($0.dropLast()) }.contains(d)
+                ![Self.inPhotos, Self.notInPhotos, Self.checkDate, Self.removed].map { String($0.dropLast()) }.contains(
+                    d)
                     && !skip.contains { d == $0 || d.hasPrefix($0 + "/") }
             }
             .filter { !$0.contains(".photoslibrary") }
@@ -372,9 +377,9 @@ public actor Importer {
                     url: url, rel: rel, size: v.fileSize ?? 0,
                     type: v.contentType, fileDate: v.creationDate))
         }
-        // For copies: skipped folders, then Removed/, Import/ and Check date/, then Already in Photos/ first, so their
+        // For copies: skipped folders, then Removed/, Not in Photos/ and Check date/, then Already in Photos/ first, so their
         // photos are the originals that copies elsewhere point to: a rerun never sends a second copy to
-        // Import/, and a removed photo's copy left in Already in Photos/ follows it.
+        // Not in Photos/, and a removed photo's copy left in Already in Photos/ follows it.
         func order(_ f: File) -> Int {
             if ImportScan.isSkipped(f.rel, skip) { return 0 }
             if f.rel.hasPrefix(ImportScan.removed) { return 1 }
@@ -399,11 +404,14 @@ public actor Importer {
         // In the same folder: frames from one second, so new; a skipped photo is lost, an extra
         // import lands in Photos' Duplicates album.
         var newShots = LibraryIndex()
-        // Per folder, with Already in Photos/, Done/, Import/ and Check date/ seen as the folder they mirror, so a
+        // Per folder, with Already in Photos/, Not in Photos/, Check date/ and the old Done/ and Import/ seen as the folder they mirror, so a
         // file's match doesn't change when it moves.
         func mirrored(_ rel: String) -> String {
             let dir = (rel as NSString).deletingLastPathComponent + "/"
-            for p in [ImportScan.checkDate, "Import/", ImportScan.inPhotos, ImportScan.oldDone] where dir.hasPrefix(p) {
+            for p in [
+                ImportScan.checkDate, ImportScan.notInPhotos, ImportScan.oldImport, ImportScan.inPhotos,
+                ImportScan.oldDone,
+            ] where dir.hasPrefix(p) {
                 return String(dir.dropFirst(p.count))
             }
             return dir
@@ -432,7 +440,7 @@ public actor Importer {
         }
         // Matching runs in mirrored order, skipped folders first: where two files tie for one library
         // photo (burst frames of one second, renamed exports), the first wins, and that must not depend
-        // on whether a file sits in Already in Photos/ or Import/, or each run would swap them.
+        // on whether a file sits in Already in Photos/ or Not in Photos/, or each run would swap them.
         files.sort {
             let a = (ImportScan.isSkipped($0.rel, skip) ? 0 : 1, mirrored($0.rel) + $0.url.lastPathComponent, $0.rel)
             let b = (ImportScan.isSkipped($1.rel, skip) ? 0 : 1, mirrored($1.rel) + $1.url.lastPathComponent, $1.rel)

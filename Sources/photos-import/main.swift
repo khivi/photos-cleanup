@@ -52,7 +52,7 @@ log("report: \(report.path)")
 
 let dryRun = arguments.contains("--dry-run")
 log(
-    "\(dryRun ? "would move" : "moving"): \(scan.toDone) to Already in Photos, \(scan.toImport) to Import"
+    "\(dryRun ? "would move" : "moving"): \(scan.toDone) to Already in Photos, \(scan.toImport) to Not in Photos"
         + " (\(scan.fromDone) of them from Already in Photos/, not in the library), \(scan.toRemoved) to Removed")
 if dryRun { exit(0) }
 let failed = scan.apply()

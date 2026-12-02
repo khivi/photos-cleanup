@@ -7,6 +7,7 @@ import SwiftUI
 struct ImportView: View {
     let model: ReviewModel
     @State private var confirmingSort = false
+    @State private var showingNext = false
 
     var body: some View {
         @Bindable var model = model
@@ -61,19 +62,24 @@ struct ImportView: View {
         .task(id: model.importFolder) {  // checks aren't saved: check a folder the first time it's shown
             if let url = model.importFolder, model.importScans[url] == nil { await model.checkImportFolder(url) }
         }
-        .confirmationDialog("Import from this folder?", isPresented: $confirmingSort) {
-            Button("Import") {
+        .confirmationDialog("Sort this folder?", isPresented: $confirmingSort) {
+            Button("Sort") {
                 Task {
                     await model.sortImportFolder()
-                    if demoDirectory == nil, let inbox = model.importInbox { openInPhotos(inbox) }
+                    showingNext = true
                 }
             }
             .accessibilityIdentifier("import-sort-confirm")
         } message: {
-            Text(
-                model.importSortPreview
-                    + "\n\nFiles move within the folder. Nothing is deleted. Photos then opens its import window for the Import folder."
-            )
+            Text(model.importSortPreview + "\n\nFiles move within the folder. Nothing is deleted.")
+        }
+        .alert(ReviewModel.importNextTitle, isPresented: $showingNext) {
+            if demoDirectory == nil, let inbox = model.importInbox {
+                Button("Open in Photos") { openInPhotos(inbox) }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(ReviewModel.importNextSteps)
         }
     }
 
@@ -97,16 +103,11 @@ struct ImportView: View {
                             .disabled(!model.canCheckImport)
                             .accessibilityIdentifier("import-check")
                         Spacer()
-                        // Nothing left to sort: Import… only reopens Photos' import window.
-                        Button("Import…") {
-                            if model.canSortImport {
-                                confirmingSort = true
-                            } else if let inbox = model.importInbox {
-                                openInPhotos(inbox)
-                            }
+                        // Already sorted: it only shows how to import in Photos.
+                        Button("Sort Files…") {
+                            if model.canSortImport { confirmingSort = true } else { showingNext = true }
                         }
-                        .disabled(!model.canSortImport && (demoDirectory != nil || model.importInbox == nil))
-                        .help(model.canSortImport ? "" : "Nothing to move: the new files are already in Import.")
+                        .disabled(!model.canSortImport && model.importInbox == nil)
                         .keyboardShortcut(.defaultAction)
                         .accessibilityIdentifier("import-start")
                     }
@@ -117,7 +118,7 @@ struct ImportView: View {
                     }
                 } footer: {
                     Text(
-                        "Import moves new files into Import, files you already have into Already in Photos, and files with no camera date into Check date. After importing in Photos, click Check Again."
+                        "Sort Files moves new files into Not in Photos, files you already have into Already in Photos, and files with no camera date into Check date. After importing in Photos, click Check Again."
                     )
                     .foregroundStyle(.secondary)
                 }

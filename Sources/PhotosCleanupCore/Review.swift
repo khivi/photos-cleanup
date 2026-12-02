@@ -209,8 +209,8 @@ public final class ReviewModel {
                 "Copies every photo and video to a folder or disk. Each run copies only what’s new or changed."
             ),
             (
-                .importFolders, "Import",
-                "Sorts folders of old photos into Already in Photos and Import (to bring into Photos)."
+                .importFolders, "Find New Photos",
+                "Sorts folders of old photos into Already in Photos and Not in Photos, to import in Photos."
             ),
         ]
 
@@ -280,8 +280,6 @@ public final class ReviewModel {
     public var summary: String {
         if view == .deleted { return "\(deleted.count.formatted()) in Delete Me albums" }
         if view == .pending { return "\(pending.count.formatted()) to apply to Photos" }
-        if view == .export { return exportCountsLabel }
-        if view == .importFolders { return importSummary }
         if view == .overview { return overviewHeadline }
         let unsure = photos.count { decisions[$0.id] == .unsure }
         let n = "\(photos.count.formatted()) \(photos.count == 1 ? "photo" : "photos")"
@@ -374,8 +372,10 @@ public final class ReviewModel {
     /// Window title: the sidebar item's title.
     public var windowTitle: String { Self.tabs.first { $0.view == view }?.title ?? "" }
     /// Window subtitle: the view's counts, "7 photos · keeping 4 · removing 3" in a pass. Not in the
-    /// header, where they would read as the section's.
-    public var windowSubtitle: String { loading ? "Loading…" : summary }
+    /// header, where they would read as the section's. Export and Import show their counts on the screen.
+    public var windowSubtitle: String {
+        loading ? "Loading…" : view == .export || view == .importFolders ? "" : summary
+    }
     /// The header above the grid: the caption, and in a pass Skip and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
@@ -1547,7 +1547,7 @@ extension ReviewModel {
 // MARK: Import
 
 extension ImportScan {
-    /// Photos and videos not in the library: the ones Import/ holds, or will after the sort.
+    /// Photos and videos not in the library: the ones Not in Photos/ holds, or will after the sort.
     public var newCount: Int { rows.count { $0.status.isNew && !Self.isSkipped($0.rel, skip) } }
 }
 
@@ -1651,7 +1651,7 @@ extension ReviewModel {
     public var importSortPreview: String {
         guard let s = importScan else { return "" }
         var lines = [
-            "\(s.toImport.formatted()) not in Photos: to the Import folder",
+            "\(s.toImport.formatted()) not in Photos: to the Not in Photos folder",
             "\(s.toDone.formatted()) already in Photos: to the Already in Photos folder",
         ]
         if s.fromDone > 0 { lines.append("\(s.fromDone.formatted()) of the new ones were in Already in Photos") }
@@ -1661,16 +1661,24 @@ extension ReviewModel {
         return lines.joined(separator: "\n")
     }
 
-    public var importSummary: String {
-        guard let s = importScan else { return importFolders.isEmpty ? "No folders" : "Not checked" }
-        return "\(s.newCount.formatted()) new · \(s.moves.count.formatted()) to move"
+    /// The selected folder's Not in Photos/ (or, before a rerun, the old Import/), if it exists.
+    public var importInbox: URL? {
+        guard let folder = importFolder else { return nil }
+        return [ImportScan.notInPhotos, ImportScan.oldImport].map { folder.appending(path: $0) }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    /// The selected folder's Import/ folder, if it exists: what to bring into Photos.
-    public var importInbox: URL? {
-        guard let url = importFolder?.appending(path: "Import") else { return nil }
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
+    public static let importNextTitle = "Import the New Photos in Photos"
+    /// The app never adds to the library: Photos imports, with its own duplicate check.
+    public static let importNextSteps = """
+        Photos Cleanup doesn’t add photos to your library. To copy the new ones in:
+
+        1. In Photos, import the Not in Photos folder: click Open in Photos, or choose File > Import in Photos.
+        2. Click Import All New Items.
+        3. Back here, click Check Again. Imported files move to Already in Photos.
+
+        Files in Check date have no camera date. Import them on their own, then fix their dates in Photos.
+        """
 }
 
 /// The saved settings the app applies at launch.

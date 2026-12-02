@@ -260,7 +260,7 @@ extension ReviewModel {
         #expect(
             ReviewModel.tabs.map(\.title) == [
                 "Overview", "Screenshots", "Paperwork", "Bursts", "Similar", "Low Quality", "Videos", "Unsure",
-                "Apply to Photos", "In Delete Me Albums", "Export", "Import",
+                "Apply to Photos", "In Delete Me Albums", "Export", "Find New Photos",
             ])
         #expect(m.sidebar.map(\.title) == ["Cleanup", "Review"])
         await m.refreshCounts()
