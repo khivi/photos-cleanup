@@ -39,7 +39,7 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 ## Mac App Store
 
-0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313) was submitted the same day, with automatic release. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
+0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313), submitted the same day, was Ready for Distribution by 2026-12-01. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
 
 - [ ] Check the store install of 0.12.0: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
 - [ ] Turn on the `store` job in `release.yml`. It signs from `MACOS_CERT_P12`, so merge only after step 3:
