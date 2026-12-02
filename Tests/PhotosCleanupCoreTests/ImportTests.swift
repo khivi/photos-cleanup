@@ -145,6 +145,7 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
 
     await m.addImportFolder(root)
     #expect(m.importSummary == "2 new · 3 to move")
+    #expect(m.importStatusCounts.first { $0.status == "Not in Photos" }?.count == 2)
     #expect(
         m.importSortPreview
             == "2 not in Photos: to the Import folder\n1 already in Photos: to the Already in Photos folder")
