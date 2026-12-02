@@ -39,12 +39,9 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 ## Mac App Store
 
-0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313), submitted the same day, was Ready for Distribution by 2026-12-01. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
+0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313), submitted the same day, was Ready for Distribution by 2026-12-01. 0.12.1, the first build the `store` job uploaded, was submitted on 2026-12-02. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
 
-- [ ] Check the store install of 0.12.0: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
-- [ ] First run of the `store` job, with 0.12.1. The API key (Developer role) and `MACOS_CERT_P12` (all three identities) are ready.
-  1. After the merge, watch the `store` job; if only it fails, use "Re-run failed jobs".
-  2. In App Store Connect, add the uploaded build to version 0.12.1, paste its What's New from `docs/app-store/listing.md`, and submit it for review.
+- [ ] Check the store install of 0.12.1 once Apple approves it: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
 
 ## UX
 
