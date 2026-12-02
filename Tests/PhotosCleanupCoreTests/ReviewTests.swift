@@ -174,6 +174,23 @@ extension ReviewModel {
         #expect(m.progress.pending == 0)
     }
 
+    @Test func emptyPassSaysItIsStillWorking() async throws {
+        let ps = [Photo(uuid: "b")]
+        let lib = FakeLibrary(ps, vision: ["b": vr(-0.9)])
+        let (c, _) = try await makeCleanup(ps, library: lib)
+        lib.gate.close()
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("low-quality"))
+        await m.refreshPassCounts()
+        #expect(m.showsEmptyState && m.emptyStateLabel.hasPrefix("Still working. Analysing photos on this Mac: 0 of 1"))
+        lib.gate.open()
+        await settle(c)
+        await m.refresh()
+        await m.confirm()
+        await m.refreshPassCounts()
+        #expect(m.showsEmptyState && m.emptyStateLabel == ReviewModel.completeLabel)
+    }
+
     @Test func confirmFilesAndUpdatesState() async throws {
         let (c, lib) = try await makeCleanup(
             shots("a", "b", "c"), verdicts: ["b": keepV, "a": dropV],

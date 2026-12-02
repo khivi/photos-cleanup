@@ -221,7 +221,7 @@ struct ReviewScreen: View {
             ImportView(model: model)
         } else if model.showsEmptyState {
             ContentUnavailableView {
-                Label(model.emptyStateLabel, systemImage: "checkmark.circle")
+                Label(model.emptyStateLabel, systemImage: model.emptyStateIcon)
             } actions: {
                 if model.canMark, let label = model.continueLabel {
                     Button(label) { Task { await model.advance() } }

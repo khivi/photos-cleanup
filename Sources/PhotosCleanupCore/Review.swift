@@ -272,11 +272,7 @@ public final class ReviewModel {
                 case .export: export.destination == nil ? nil : export.pending
                 case .importFolders: importScans.values.map(\.newCount).reduce(0, +)
                 }
-            // A pass waiting on a job shows how far it is: Vision first, then the verdicts. One per row.
-            let job: JobProgress? = t.view.passKey.flatMap { k in
-                if Self.visionPasses.contains(k) && n == nil && vision.pending > 0 { return vision }
-                return verdictPasses.contains(k) && verdictJob.pending > 0 ? verdictJob : nil
-            }
+            let job = t.view.passKey.flatMap(job)
             let showsZero = t.view == .unsure || t.view.passKey != nil
             return SidebarItem(
                 view: t.view, title: t.title,
@@ -332,6 +328,12 @@ public final class ReviewModel {
         return "\(what): \((j.total - j.pending).formatted()) of \(j.total.formatted())"
     }
 
+    /// The job a pass waits on: Vision first, then the verdicts.
+    func job(_ pass: String) -> JobProgress? {
+        if Self.visionPasses.contains(pass) && (counts[pass] ?? nil) == nil && vision.pending > 0 { return vision }
+        return verdictPasses.contains(pass) && verdictJob.pending > 0 ? verdictJob : nil
+    }
+
     /// Vision or the verdicts still have photos to go: the sidebar keeps polling so its rings move.
     public var jobsRunning: Bool { vision.pending > 0 || verdictJob.pending > 0 }
 
@@ -368,8 +370,12 @@ public final class ReviewModel {
         if view == .pending { return Self.nothingPending }
         if cleanupComplete { return Self.completeLabel }
         if view == .unsure { return Self.nothingUnsure }
+        if let j = view.passKey.flatMap(job) {
+            return "Still working. \(Self.jobLabel(j)). Photos appear here as they're checked."
+        }
         return Self.emptyState
     }
+    public var emptyStateIcon: String { view.passKey.flatMap(job) == nil ? "checkmark.circle" : "hourglass" }
     public static let nothingPending =
         "Nothing here. Accept photos in a pass; they wait here until Apply to Photos…."
     public static let emptyState = "Nothing left to review. Photos you kept or deleted before are hidden."
