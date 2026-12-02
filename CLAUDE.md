@@ -2,7 +2,7 @@
 
 A native macOS app (SwiftUI) for reviewing and clearing unwanted photos in the
 Photos library. It deletes only photos the user accepted as Remove, only when the user
-clicks Apply to Photos…, after macOS confirms; Photos keeps them in Recently Deleted for
+clicks Apply Accepted…, after macOS confirms; Photos keeps them in Recently Deleted for
 30 days. Kept photos go to one album, "Photos Cleanup - Keep".
 
 ## One Swift package
