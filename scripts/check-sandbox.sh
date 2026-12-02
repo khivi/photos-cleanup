@@ -24,8 +24,17 @@ predicate='sender == "Sandbox" AND eventMessage CONTAINS "PhotosCleanupApp"'
 case ${1:-} in
   entitlements)
     if [ "${2:-}" = --store ]; then allowed+=("${store_only[@]}"); else allowed+=("${homebrew_only[@]}"); fi
-    keys=$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - - | sed -n 's/^\t<key>\(.*\)<\/key>$/\1/p')
-    grep -qx com.apple.security.app-sandbox <<<"$keys" || { echo "not sandboxed: $app" >&2; exit 1; }
+    plist=$(mktemp)
+    trap 'rm -f "$plist"' EXIT
+    codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o "$plist" -
+    keys=$(sed -n 's/^\t<key>\(.*\)<\/key>$/\1/p' "$plist")
+    entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist" 2>/dev/null; }
+    [ "$(entitlement com.apple.security.app-sandbox)" = true ] || { echo "not sandboxed: $app" >&2; exit 1; }
+    events=com.apple.security.temporary-exception.apple-events
+    if grep -qx "$events" <<<"$keys"; then
+      targets=$(entitlement "$events" | sed -e '/^Array {$/d' -e '/^}$/d' -e 's/^ *//')
+      [ "$targets" = com.apple.Photos ] || { echo "$events must be exactly com.apple.Photos, got: $(entitlement "$events")" >&2; exit 1; }
+    fi
     bad=$(grep -vxF -f <(printf '%s\n' "${allowed[@]}") <<<"$keys" || true)
     [ -z "$bad" ] || { echo "entitlements not allowed${2:+ in $2}:" >&2; echo "$bad" >&2; exit 1; }
     echo "entitlements ok"

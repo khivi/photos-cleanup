@@ -11,7 +11,7 @@ guard let rootArg = arguments.first, !rootArg.hasPrefix("--") else {
 }
 let options = zip(arguments, arguments.dropFirst())
 let skip = options.filter { $0.0 == "--skip" }.map { $0.1 }
-let report = URL(filePath: "/tmp/photos-import.tsv")
+let report = FileManager.default.temporaryDirectory.appending(path: "photos-import.tsv")
 
 func log(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
 

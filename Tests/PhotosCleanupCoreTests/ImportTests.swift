@@ -277,3 +277,73 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     #expect(status["old/IMG_1.jpg"]! == (.inLibrary, "A"))
     #expect(status["old/crop.jpg"]!.0 == .new)
 }
+
+private func rootAndOutside() throws -> (URL, URL) {
+    let base = tempDir()
+    let (root, outside) = (base.appending(path: "root"), base.appending(path: "outside"))
+    for d in [root, outside] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+    return (root, outside)
+}
+
+private func contents(_ dir: URL) -> [String] {
+    (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+}
+
+@Test func importNeverMovesThroughASymlinkedImportFolder() async throws {
+    let (root, outside) = try rootAndOutside()
+    try jpeg(root.appending(path: "x.jpg"), 64, 48, taken: "2024:01:01 11:00:00")
+    try Data("sidecar".utf8).write(to: root.appending(path: "x.plist"))
+    try FileManager.default.createSymbolicLink(at: root.appending(path: "Import"), withDestinationURL: outside)
+
+    let scan = try await Importer(library: FakeLibrary([])).scan(root)
+    #expect(Set(scan.moves.map(\.from)) == ["x.jpg", "x.plist"])
+    let failed = scan.apply()
+    #expect(contents(outside).isEmpty)
+    #expect(Set(failed.keys) == ["x.jpg", "x.plist"])
+    for f in ["x.jpg", "x.plist"] { #expect(FileManager.default.fileExists(atPath: root.appending(path: f).path)) }
+}
+
+@Test func importNeverMovesFromAFolderSwappedForASymlinkAfterTheScan() async throws {
+    let (root, outside) = try rootAndOutside()
+    try jpeg(root.appending(path: "sub/a.jpg"), 64, 48, taken: "2024:01:01 11:00:00")
+    let scan = try await Importer(library: FakeLibrary([])).scan(root)
+    #expect(scan.moves.map(\.to) == ["Import/sub/a.jpg"])
+
+    let fm = FileManager.default
+    try fm.removeItem(at: root.appending(path: "sub"))
+    try jpeg(outside.appending(path: "a.jpg"), 32, 32, taken: nil)
+    try fm.createSymbolicLink(at: root.appending(path: "sub"), withDestinationURL: outside)
+    let failed = scan.apply()
+    #expect(failed.keys.contains("sub/a.jpg"))
+    #expect(contents(outside) == ["a.jpg"])
+    #expect(!fm.fileExists(atPath: root.appending(path: "Import/sub/a.jpg").path))
+}
+
+@Test func importNeverWritesTheManifestThroughASymlinkedDoneFolder() async throws {
+    let taken = exifFormatter("yyyy:MM:dd HH:mm:ss").date(from: "2024:01:01 10:00:00")!
+    let lib = FakeLibrary([Photo(uuid: "A", date: taken)])
+    lib.sizes.withLock { $0 = ["A": (64, 48)] }
+    let (root, outside) = try rootAndOutside()
+    try jpeg(root.appending(path: "IMG_1.jpg"), 64, 48, taken: "2024:01:01 10:00:00")
+    try FileManager.default.createSymbolicLink(at: root.appending(path: "Done"), withDestinationURL: outside)
+
+    let scan = try await Importer(library: lib).scan(root)
+    #expect(!scan.manifest.isEmpty)
+    #expect(scan.apply().keys.contains(ImportScan.manifestPath))
+    #expect(contents(outside).isEmpty)
+}
+
+@Test func importRemovesEmptiedFoldersWithoutDeletingWhatIsLeftInThem() async throws {
+    let root = tempDir()
+    let fm = FileManager.default
+    try jpeg(root.appending(path: "a/x.jpg"), 64, 48, taken: "2024:01:01 11:00:00")
+    try Data().write(to: root.appending(path: "a/.DS_Store"))
+    try jpeg(root.appending(path: "b/y.jpg"), 32, 32, taken: "2025:06:01 12:00:00", gray: 0.2)
+    try fm.createDirectory(at: root.appending(path: "b/.DS_Store"), withIntermediateDirectories: true)
+    try Data("mine".utf8).write(to: root.appending(path: "b/.DS_Store/keep.txt"))
+
+    #expect(try await Importer(library: FakeLibrary([])).scan(root).apply().isEmpty)
+    #expect(!fm.fileExists(atPath: root.appending(path: "a").path))
+    #expect(fm.fileExists(atPath: root.appending(path: "Import/b/y.jpg").path))
+    #expect(fm.fileExists(atPath: root.appending(path: "b/.DS_Store/keep.txt").path))
+}

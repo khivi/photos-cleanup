@@ -504,6 +504,7 @@ public final class ReviewModel {
     public func refresh() async {
         await syncHeld()
         guard let key = view.passKey, let r = try? await cleanup.pass(key), view.passKey == key else { return }
+        let onScreen = Set(currentGroup.map(full)?.photos.map(\.id) ?? [])
         scores = r.scores
         faces = r.faces
         if Passes.grouped.contains(key) {  // groups change as more photos are analysed: take them wholesale
@@ -517,7 +518,10 @@ public final class ReviewModel {
                 photos.map { p in fresh[p.id].map { PassPhoto(photo: p.photo, verdict: $0.verdict) } ?? p }
                     + r.photos.filter { !have.contains($0.id) })
         }
-        for p in photos where !touched.contains(p.id) { decisions[p.id] = initialDecision(p) }
+        // The section on screen keeps its marks: Accept files what the user sees.
+        for p in photos where !touched.contains(p.id) && (decisions[p.id] == nil || !onScreen.contains(p.id)) {
+            decisions[p.id] = initialDecision(p)
+        }
         progress = r.progress
         pruneSelection()
     }
@@ -1032,6 +1036,9 @@ public final class ReviewModel {
         if export.destination == nil {
             return "No export is set up, so Photos holds the only copy. Run Export first to keep one."
         }
+        if !export.connected {
+            return "Your export isn’t connected, so Photos may hold the only copy. Connect it and run Export first."
+        }
         guard applyNotExported > 0 else { return nil }
         return
             "\(applyNotExported.formatted()) of them \(applyNotExported == 1 ? "isn’t" : "aren’t") in your export: run Export first to keep a copy."
@@ -1049,7 +1056,10 @@ public final class ReviewModel {
     /// Opens the Apply dialog, once it knows which Remove photos the export lacks.
     public func askApply() async {
         guard canApply else { return }
-        applyNotExported = await exporter?.missing(pendingDeletes) ?? 0
+        if let exporter {
+            export = await exporter.status
+            applyNotExported = await exporter.missing(pendingDeletes)
+        }
         confirmingApply = true
     }
 
@@ -1088,6 +1098,8 @@ public final class ReviewModel {
             ].compactMap { $0 }.joined(separator: " ")
         } catch {
             status = "\(error)"
+            let left = Set(await cleanup.photos.map(\.uuid))
+            for id in delete.keys where !left.contains(id) { pending[id] = nil }  // deleted before the error
         }
         saveState()
         forgetUndo()  // a confirm's undo can't bring back deleted photos

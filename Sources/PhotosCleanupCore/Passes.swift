@@ -139,13 +139,6 @@ public enum Passes {
     public static let accidentalVideoMax: TimeInterval = 2
 }
 
-/// Apple's smart albums: membership doesn't mean the user organised the photo.
-public let defaultIgnoreAlbums: Set<String> = [
-    "Screenshots", "Selfies", "Portrait", "Panoramas", "Live Photos", "Videos", "Slo-mo", "Bursts",
-    "Time-lapse", "Recently Deleted", "Recents", "Hidden", "Imports", "Animated", "Long Exposure",
-    "RAW", "Cinematic", "Spatial",
-]
-
 /// Review albums, so a photo in one still counts as a candidate. The last five are older review
 /// albums that may still exist in a library.
 public let cleanupAlbumNames: Set<String> = [
@@ -156,10 +149,10 @@ public let cleanupAlbumNames: Set<String> = [
 
 public let settingsDir = URL.applicationSupportDirectory.appending(path: "photos-cleanup", directoryHint: .isDirectory)
 
-/// Albums whose membership doesn't protect a photo: the defaults, review albums, and any listed
-/// in albums_ignore or albums_ignore.local in `dir` (one per line, '#' comments).
+/// Albums whose membership doesn't protect a photo: review albums, and any listed in albums_ignore
+/// or albums_ignore.local in `dir` (one per line, '#' comments).
 public func loadIgnoreAlbums(dir: URL = settingsDir) -> Set<String> {
-    defaultIgnoreAlbums.union(cleanupAlbumNames).union(userIgnoreAlbums(dir: dir))
+    cleanupAlbumNames.union(userIgnoreAlbums(dir: dir))
         .union(userIgnoreAlbums(dir: dir, file: "albums_ignore.local"))
 }
 
@@ -192,7 +185,9 @@ public func loadPending(dir: URL = settingsDir) -> [String: (pass: String, keep:
     var pending: [String: (pass: String, keep: Bool)] = [:]
     for line in text.split(whereSeparator: \.isNewline) {
         let f = line.split(separator: "\t").map(String.init)
-        if f.count == 3, f[2] == "keep" || f[2] == "delete" { pending[f[1]] = (f[0], f[2] == "keep") }
+        guard f.count == 3, Passes.title(f[0]) != nil || f[0] == Passes.allKey, f[2] == "keep" || f[2] == "delete"
+        else { continue }
+        pending[f[1]] = (f[0], f[2] == "keep")
     }
     return pending
 }
@@ -231,15 +226,20 @@ public func candidatePhotos(
 ) -> [Photo] {
     photos.filter { p in
         let k: PhotoKind = p.isMovie ? .video : p.screenshot ? .screenshot : .photo
-        guard k == kind, !p.favorite else { return false }
-        // keepAlbumPhotos: every album but `ignore` protects; else only `safeAlbums` do.
-        let mine = keepAlbumPhotos ? Set(p.albums).subtracting(ignore) : Set(p.albums).intersection(safeAlbums)
-        guard mine.isEmpty else { return false }
+        guard k == kind, suggestable(p, ignoring: ignore, keepAlbumPhotos: keepAlbumPhotos, safeAlbums: safeAlbums)
+        else { return false }
         if requireValidDate {
             guard let d = p.date, d >= minDate else { return false }
         }
         return true
     }
+}
+
+/// Not favorited, and in no album that protects it: with `keepAlbumPhotos`, every album but `ignore`
+/// protects; else only `safeAlbums` do.
+func suggestable(_ p: Photo, ignoring ignore: Set<String>, keepAlbumPhotos: Bool, safeAlbums: Set<String>) -> Bool {
+    let mine = keepAlbumPhotos ? Set(p.albums).subtracting(ignore) : Set(p.albums).intersection(safeAlbums)
+    return !p.favorite && mine.isEmpty
 }
 
 /// Group date-sorted photos: one joins the current group if taken within `window` seconds of

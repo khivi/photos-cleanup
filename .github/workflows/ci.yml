@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install pre-commit
+      - run: pip install pre-commit==4.7.0
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
@@ -86,7 +86,7 @@ jobs:
       - name: Swift lint hook
         if: matrix.runner == 'xcode-27'
         run: |
-          pip install pre-commit
+          pip install pre-commit==4.7.0
           pre-commit run swift-format --all-files
 
   # Releases only from a green master: a version change in Info.plist ships once lint and both

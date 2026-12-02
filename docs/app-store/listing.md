@@ -63,6 +63,12 @@ The Screenshots and Paperwork verdicts need macOS 27 or later with Apple Intelli
 screenshots,receipts,bursts,blurry,similar,duplicates,videos,storage,declutter,backup,export,import
 ```
 
+## What's New in 0.12.1 (4000 max, 490 used)
+
+```text
+Safer cleanup. Apply to Photos checks each photo again before deleting it, so a photo you favorited or added to an album after accepting it is kept. Only photos in your own library are deleted, never shared ones. Export now notices files missing from the export folder, warns you in Apply, and exports them again; Apply also warns when the export disk isn't connected. Import keeps every move inside the folder you picked, and never removes a folder that gained a file while it was sorting.
+```
+
 ## What's New in 0.12.0 (4000 max, 463 used)
 
 App Store Connect rejects the ★ here as an invalid character.

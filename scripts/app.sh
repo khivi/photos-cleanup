@@ -107,12 +107,12 @@ if [ "$store" = 1 ]; then
 fi
 
 if [ "$run" = 1 ]; then
-  open -n ${hide[@]+"${hide[@]}"} "$app" --stdout /tmp/photos-cleanup-app.log --stderr /tmp/photos-cleanup-app.log ${open_args[@]+"${open_args[@]}"}
-  echo "log: /tmp/photos-cleanup-app.log"
+  open -n ${hide[@]+"${hide[@]}"} "$app" --stdout "$PWD/.build/photos-cleanup-app.log" --stderr "$PWD/.build/photos-cleanup-app.log" ${open_args[@]+"${open_args[@]}"}
+  echo "log: $PWD/.build/photos-cleanup-app.log"
 fi
 
 if [ "$smoke" = 1 ]; then
-  log=/tmp/photos-cleanup-app.log
+  log="$PWD/.build/photos-cleanup-app.log"
   bin_path="$PWD/$app/Contents/MacOS/PhotosCleanupApp"
   quit() { pkill -f "$bin_path" || true; }
   quit

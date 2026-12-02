@@ -6,13 +6,14 @@ public struct FolderBookmark: Equatable, Sendable {
     public var data: Data
     /// The bookmark no longer resolves (folder deleted, drive unplugged). `url` is its last known path.
     public var missing: Bool
+    private var accessing = false
 
     /// Starts access to `url` until `release()`.
     public init(_ url: URL) throws {
         data = try Self.bookmark(url)
         self.url = url
         missing = false
-        _ = url.startAccessingSecurityScopedResource()
+        accessing = url.startAccessingSecurityScopedResource()
     }
 
     /// Resolves `data` and starts access. A stale bookmark is renewed: `data` then differs, and the caller saves it.
@@ -25,7 +26,7 @@ public struct FolderBookmark: Equatable, Sendable {
         {
             self.url = url
             missing = false
-            _ = url.startAccessingSecurityScopedResource()
+            accessing = url.startAccessingSecurityScopedResource()
             if stale, let fresh = try? Self.bookmark(url) { self.data = fresh }
         } else {
             let path = URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: data)?.path
@@ -36,7 +37,7 @@ public struct FolderBookmark: Equatable, Sendable {
 
     /// Balances the access `init` started.
     public func release() {
-        if !missing { url.stopAccessingSecurityScopedResource() }
+        if accessing { url.stopAccessingSecurityScopedResource() }
     }
 
     static func bookmark(_ url: URL) throws -> Data {

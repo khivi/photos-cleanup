@@ -11,7 +11,7 @@
 scripts/app.sh run
 ```
 
-It builds `.build/Photos Cleanup.app`, signs it ad hoc and opens it. The ad hoc build is "Photos Cleanup Dev" (`com.khivi.photos-cleanup.dev`), so it has its own sandbox container (`~/Library/Containers/com.khivi.photos-cleanup.dev`) and Photos access, apart from the release. Its output goes to `/tmp/photos-cleanup-app.log`.
+It builds `.build/Photos Cleanup.app`, signs it ad hoc and opens it. The ad hoc build is "Photos Cleanup Dev" (`com.khivi.photos-cleanup.dev`), so it has its own sandbox container (`~/Library/Containers/com.khivi.photos-cleanup.dev`) and Photos access, apart from the release. Its output goes to `.build/photos-cleanup-app.log`.
 macOS asks for Photos access once for "Photos Cleanup Dev".
 A bare binary started from a shell never gets its window in front, so always run the app as a bundle.
 
@@ -33,7 +33,7 @@ Put each rule the app follows in `PhotosCleanupCore`, where these tests reach it
 scripts/app.sh smoke
 ```
 
-It builds and opens "Photos Cleanup Dev", then waits for the `Loaded:` line in `/tmp/photos-cleanup-app.log`. It quits the app and exits 0 when the library loads. It exits 1 if the app quits first, or if no `Loaded:` line appears in `SMOKE_TIMEOUT` seconds (default 120). A timeout usually means no Photos access.
+It builds and opens "Photos Cleanup Dev", then waits for the `Loaded:` line in `.build/photos-cleanup-app.log`. It quits the app and exits 0 when the library loads. It exits 1 if the app quits first, or if no `Loaded:` line appears in `SMOKE_TIMEOUT` seconds (default 120). A timeout usually means no Photos access.
 It only reads the library. CI cannot run it, because it needs a Photos library and Photos access.
 
 ### Driving the app
@@ -85,16 +85,17 @@ Before you start, run the [sandbox check](#sandbox-check): `/run-app sandbox che
 
 1. Change `CFBundleShortVersionString` in `Sources/PhotosCleanupApp/Info.plist` on `master`. `ci.yml` calls `release.yml` only after lint and both macOS builds pass for that commit, so a red master never releases. A manual run of `release.yml` also works, without waiting for CI. The build number (`CFBundleVersion`) is the commit count, set by `release.yml`; `Info.plist` keeps `1`.
 2. `release.yml` builds the universal app with `scripts/app.sh` on the `xcode-27` runner. It fails if AI verdicts are not compiled in, the Photos or App Sandbox entitlement is missing, or `scripts/check-sandbox.sh entitlements` finds an entitlement outside its allowlist.
-3. It signs the app with Developer ID and the hardened runtime, notarizes it and staples the ticket. It fails if Apple does not accept it. The certificate and API key secrets are listed in `release.yml`.
+3. It signs the app with Developer ID and the hardened runtime, notarizes it and staples the ticket. It fails if Apple does not accept it. The certificate and API key secrets are listed in `release.yml`. They are secrets of the GitHub environment `release`, which only `master` can deploy to.
 4. It creates the GitHub Release `v<version>` with `Photos-Cleanup-<version>.zip` attached.
 5. It writes `Casks/photos-cleanup.rb` in `khivi/homebrew-photos-cleanup` and removes the old formula. The cask exists only in `release.yml`; don't edit it in the tap.
-6. Replace the generated notes with notes for users: what changed for them, then how to upgrade. Run `gh release edit v<version> --notes-file <file>`.
+6. Its `store` job builds the App Store package with `scripts/app.sh store` and uploads it with `xcrun altool`. Submit the build for review in App Store Connect. If only the upload fails, use "Re-run failed jobs"; a full rerun skips because the release exists.
+7. Replace the generated notes with notes for users: what changed for them, then how to upgrade. Run `gh release edit v<version> --notes-file <file>`.
 
 The hardened runtime denies Photos access without the `com.apple.security.personal-information.photos-library` entitlement, even when System Settings allows the app. `scripts/app.sh` always signs with it, and with `com.apple.security.app-sandbox`.
 
 ### App Store build
 
-No CI job builds it yet. Run this on a Mac with the Apple Distribution and installer certificates in the keychain:
+`release.yml` builds and uploads it on every release. To build it by hand, run this on a Mac with the Apple Distribution and installer certificates in the keychain:
 
 ```bash
 SIGN_IDENTITY="Apple Distribution: Amit Khivesara (3WD7XPJ5M5)" \

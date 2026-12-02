@@ -14,7 +14,7 @@ By default, open the demo: the full UI on a fake library, which never touches th
    (it may be denied; then ask the user to quit it with Cmd-Q).
 2. Default: `scripts/app.sh demo` builds `.build/Photos Cleanup Demo.app` and opens it with `--demo`.
    `photos`: `scripts/app.sh run` builds `.build/Photos Cleanup.app`, signed ad hoc as "Photos Cleanup Dev" in the App Sandbox, and opens it on the real library.
-   Both are release builds, and their output goes to `/tmp/photos-cleanup-app.log`.
+   Both are release builds, and their output goes to `.build/photos-cleanup-app.log`.
 3. Report which one opened. Claude can't see the window: ask the user to check it.
 
 ## Sandbox check
