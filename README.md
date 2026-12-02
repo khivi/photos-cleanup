@@ -29,11 +29,11 @@ Or download the zip from the [latest release](https://github.com/khivi/photos-cl
    Start Cleanup goes through the passes in order, with "step 3 of 7" and one bar across the top that fills as you accept. An empty pass offers Continue to the next. Picking a pass yourself hides the bar.
 2. Check the recommendations. A pass shows one section at a time, with its place in the header ("Burst 12 of 847"). The ★ in Bursts and Similar is the best shot; photos to remove are dimmed and tagged Remove.
 3. Fix any mark: ⌫ switches a photo between Keep and Remove. Can't decide? Press ? to mark it Unsure: accepting its section moves it to Unsure, under Cleanup, for later.
-4. Click Accept (shortcut: Return), or Keep All (shortcut: K) to keep every photo in the section and accept it. The section leaves the pass and waits in Not in Photos Yet, and the next one opens. Nothing changes in Photos yet, and Undo (toolbar, ⌘Z) reverses it.
+4. Click Accept (shortcut: Return), or Keep All (shortcut: K) to keep every photo in the section and accept it. The section leaves the pass and waits in Apply to Photos, and the next one opens. Nothing changes in Photos yet, and Undo (toolbar, ⌘Z) reverses it.
 5. Click Apply to Photos…. The dialog counts what will be deleted per pass. macOS then asks you to confirm the deletion. The rest go to "Photos Cleanup - Keep".
 6. Come back after your next import. The passes show only photos you haven't reviewed.
 
-Not in Photos Yet, under Review, lists what you accepted by album. Select photos there and click Send Back to Review to change your mind. The list is saved, so it survives a quit.
+Apply to Photos, under Review, lists what you accepted by album. Select photos there and click Send Back to Review to change your mind. The list is saved, so it survives a quit.
 The header above the grid counts the photos you keep and remove, and says what the pass recommends; hover it for how. Marks stay when you switch to another view.
 
 | Pass | Finds | Starts as Remove |
@@ -58,7 +58,7 @@ In Bursts and Similar, hover a photo and click its ☆ (or right-click it and pi
 What's left in a pass is what you haven't accepted, so you can work through a big one over several sittings.
 
 Mark a photo Unsure (?) when you can't decide. Accepting its section moves it to Unsure, so the pass still empties.
-Unsure lists those photos by the pass they came from. Mark each Keep (K) or Remove (⌫), then click the section's Accept: they go to Not in Photos Yet with the pass they came from.
+Unsure lists those photos by the pass they came from. Mark each Keep (K) or Remove (⌫), then click the section's Accept: they go to Apply to Photos with the pass they came from.
 Unsure is saved, so it survives a relaunch.
 When every pass and Unsure are empty, the app says "Cleanup complete".
 
@@ -96,7 +96,7 @@ Changes apply the next time the app opens.
 
 **Nothing is deleted until you say so.**
 
-- Marking a photo Remove and accepting it changes nothing in Photos. It waits in Not in Photos Yet, and Undo reverses it.
+- Marking a photo Remove and accepting it changes nothing in Photos. It waits in Apply to Photos, and Undo reverses it.
 - Photos are deleted only when you click Apply to Photos… and confirm in the macOS dialog. The Apply dialog warns you first if they are not in your export.
 - Deleted photos stay in Photos' Recently Deleted for 30 days.
 

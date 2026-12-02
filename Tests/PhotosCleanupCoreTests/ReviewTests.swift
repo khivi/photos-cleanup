@@ -231,7 +231,7 @@ extension ReviewModel {
         #expect(
             ReviewModel.tabs.map(\.title) == [
                 "Overview", "Screenshots", "Paperwork", "Bursts", "Similar", "Low Quality", "Videos", "Unsure",
-                "Not in Photos Yet", "In Delete Me Albums", "Export", "Import",
+                "Apply to Photos", "In Delete Me Albums", "Export", "Import",
             ])
         #expect(m.sidebar.map(\.title) == ["Cleanup", "Review", "Transfer"])
         await m.refreshCounts()
@@ -254,7 +254,7 @@ extension ReviewModel {
         #expect(m.sidebar.map(\.title) == ["Cleanup", "Review", "Transfer"])
         #expect(
             titles == [
-                ["Overview"] + Passes.all.map(\.title) + ["Unsure"], ["Not in Photos Yet"],
+                ["Overview"] + Passes.all.map(\.title) + ["Unsure"], ["Apply to Photos"],
                 ["Export", "Import"],
             ])
         // Nothing counted yet; Unsure is read at launch.
@@ -266,10 +266,10 @@ extension ReviewModel {
         }
         #expect(badges["All"] == nil && badges["Screenshots"] == 2)
         // A pass that found nothing says 0; an empty queue shows no badge.
-        #expect(badges["Bursts"] == 0 && badges["Not in Photos Yet"] == .some(nil))
+        #expect(badges["Bursts"] == 0 && badges["Apply to Photos"] == .some(nil))
         await m.select(.pass("screenshots"))
         await m.confirmEverySection()
-        #expect(badges["Not in Photos Yet"] == 2)
+        #expect(badges["Apply to Photos"] == 2)
     }
 
     @Test func selectExtendAndMark() async throws {

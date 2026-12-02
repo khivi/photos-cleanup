@@ -215,7 +215,7 @@ public final class ReviewModel {
                 "Photos you accepted as Unsure (?) in a pass. Keep (K) or Remove (⌫) them here, then accept."
             ),
             (
-                .pending, "Not in Photos Yet",
+                .pending, "Apply to Photos",
                 "Photos you accepted. Apply to Photos… deletes the Remove ones after macOS asks, and adds the rest to “\(Passes.keepAlbum)”."
             ),
             (.deleted, "In Delete Me Albums", "Photos an earlier version left in a Delete Me album. Delete them here."),
@@ -390,7 +390,7 @@ public final class ReviewModel {
     /// The header above the grid: counts, the caption, and in a pass Keep All and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
-    /// Apply counts what waits in Not in Photos Yet; beside the Delete Me albums that number reads as theirs.
+    /// Apply counts what waits in Apply to Photos; beside the Delete Me albums that number reads as theirs.
     public var showsApply: Bool { !pending.isEmpty && view != .deleted }
     /// Delete in Photos can run now: the To be deleted view, not empty.
     public var canDeleteInPhotos: Bool { view == .deleted && !loading && !deleting && !deleted.isEmpty }
@@ -995,12 +995,12 @@ public final class ReviewModel {
         }
     }
 
-    /// A pending photo's section in Not in Photos Yet: "Bursts: Delete", "Bursts: Keep".
+    /// A pending photo's section in Apply to Photos: "Bursts: Delete", "Bursts: Keep".
     public func section(_ p: Pending) -> String {
         "\(Passes.title(p.pass) ?? Passes.allTitle): \(p.keep ? Decision.keep.label : "Delete")"
     }
 
-    /// Not in Photos Yet, one section per pass and mark. Newest photo first.
+    /// Apply to Photos, one section per pass and mark. Newest photo first.
     public var pendingGroups: [BurstGroup] {
         Dictionary(grouping: pending.keys) { section(pending[$0]!) }
             .map { name, ids in
