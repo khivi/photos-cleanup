@@ -10,7 +10,7 @@ private let dropV = Verdict(keep: false, kind: "promo", reason: "r")
 extension ReviewModel {
     /// Accept on every section, top to bottom.
     fileprivate func confirmEverySection() async {
-        for g in shownGroups { await confirm(g) }
+        for g in groups { await confirm(g) }
     }
 }
 
@@ -341,12 +341,6 @@ extension ReviewModel {
         #expect(m.decisions[ids[0]] == .delete && m.selected == [ids[0]] && m.preview?.id == ids[0])
         m.markSelection(.unsure)
         #expect(m.decisions[ids[0]] == .unsure && m.selected == [ids[0]])
-        m.onlyDelete = true
-        m.click(ids[2])
-        m.markSelection(.delete)
-        m.markSelection(.keep)  // Show Only Delete hides it now, and nothing else is shown
-        #expect(m.decisions[ids[2]] == .keep && m.selected.isEmpty)
-        m.onlyDelete = false
         m.click(ids[0])
         m.click(ids[1], toggle: true)
         m.markSelection(.keep)  // several selected: no move
@@ -846,31 +840,6 @@ extension ReviewModel {
         #expect(lib.deletes.withLock { $0 } == [["a"]] && m.pending.isEmpty)
     }
 
-    @Test func onlyDeleteFiltersEveryView() async throws {
-        let (c, _) = try await makeCleanup(
-            shots("a", "b", "c"), verdicts: ["a": dropV, "c": dropV], judge: FakeJudge(off: "off"))
-        let m = ReviewModel(cleanup: c, dir: tempDir())
-        m.undoManager.groupsByEvent = false  // no run loop here to close the groups
-        await m.select(.pass("screenshots"))
-        let ids = m.displayed.map(\.id)
-        let doomed = ids.filter { m.decision($0) == .delete }
-        #expect(doomed.count == 2)
-        m.click(ids.first { m.decision($0) != .delete }!)
-        m.onlyDelete = true
-        #expect(m.displayed.map(\.id) == doomed && m.selected.isEmpty)  // the hidden photo leaves the selection
-        m.click(doomed[0])
-        m.markSelection(.keep)  // hidden now: the next one takes its place
-        #expect(m.displayed.map(\.id) == [doomed[1]] && m.selected == [doomed[1]])
-        m.markSelection(.keep)
-        #expect(m.displayed.isEmpty && m.selected.isEmpty && m.showsEmptyState)
-        #expect(m.emptyStateLabel == "Nothing marked Remove.")
-        m.undoManager.undo()
-        #expect(m.displayed.map(\.id) == [doomed[1]])
-
-        await m.select(.pass("screenshots"))  // a view change turns it off
-        #expect(!m.onlyDelete && m.displayed.count == 3)
-    }
-
     @Test func sectionsMoveMonthToMonth() async throws {
         func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
         let photos = [
@@ -1346,13 +1315,11 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
             ])
         m.mark(["x"], .unsure)
         m.mark(["p"], .keep)
-        m.onlyDelete = true  // the header counts the whole group, not what the filter shows
         #expect(
-            m.shownGroups.map { m.header($0, locale: en, timeZone: utc) } == [
-                "Burst on Jan 1, 2024 · keeping 1 · removing 1 similar photo · 1 unsure"
+            m.groups.map { m.header($0, locale: en, timeZone: utc) } == [
+                "Burst on Jan 2, 2024 · keeping 2",
+                "Burst on Jan 1, 2024 · keeping 1 · removing 1 similar photo · 1 unsure",
             ])
-        m.onlyDelete = false
-        #expect(m.header(m.groups[0], locale: en, timeZone: utc) == "Burst on Jan 2, 2024 · keeping 2")
         #expect(m.othersLabel == "Other shots from this burst")
         await m.select(.unsure)
         #expect(m.othersLabel == nil)

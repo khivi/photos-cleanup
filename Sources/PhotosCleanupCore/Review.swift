@@ -155,21 +155,6 @@ public final class ReviewModel {
 
     public var best: Set<String> { Set(groups.map(\.best)) }
 
-    /// Show only photos marked Remove. Off on every view change.
-    public var onlyDelete = false { didSet { pruneSelection() } }
-    public static let onlyDeleteLabel = "Show Only Remove"
-    public var canFilter: Bool { canMark }
-
-    private func shown(_ id: String) -> Bool { !onlyDelete || decisions[id] == .delete }
-    /// `photos` under the filter: what the grid shows.
-    public var shownPhotos: [PassPhoto] { photos.filter { shown($0.id) } }
-    /// `groups` under the filter, empty groups dropped.
-    public var shownGroups: [BurstGroup] {
-        guard onlyDelete else { return groups }
-        return groups.map { BurstGroup(photos: $0.photos.filter { shown($0.id) }, best: $0.best) }
-            .filter { !$0.photos.isEmpty }
-    }
-
     /// Vision's pick of a group, shown with a star in the grouped passes only.
     public func isBest(_ id: String) -> Bool {
         isGrouped && groups.contains { (starred[$0.best] ?? $0.best) == id }
@@ -196,7 +181,7 @@ public final class ReviewModel {
         switch view {
         case .deleted: deleted
         case .pending: pendingGroups.flatMap(\.photos)
-        default: shownPhotos.map(\.photo)
+        default: photos.map(\.photo)
         }
     }
 
@@ -363,10 +348,9 @@ public final class ReviewModel {
     public var showsEmptyState: Bool {
         guard !loading else { return false }
         if inPass { return currentGroup == nil }
-        return (onlyDelete || view == .pending || view == .unsure) && displayed.isEmpty
+        return (view == .pending || view == .unsure) && displayed.isEmpty
     }
     public var emptyStateLabel: String {
-        if onlyDelete { return "Nothing marked Remove." }
         if view == .pending { return Self.nothingPending }
         if cleanupComplete { return Self.completeLabel }
         if view == .unsure { return Self.nothingUnsure }
@@ -424,7 +408,6 @@ public final class ReviewModel {
         inRun = false
         status = nil
         previewing = false
-        onlyDelete = false
         if canMark { savedMarks[view] = decisions.filter { touched.contains($0.key) } }
         if isGrouped { savedStars[view] = starred }
         if v == .export || v == .importFolders || v == .overview {
@@ -513,7 +496,7 @@ public final class ReviewModel {
     public func refresh() async {
         await syncHeld()
         guard let key = view.passKey, let r = try? await cleanup.pass(key), view.passKey == key else { return }
-        let onScreen = Set(currentGroup.map(full)?.photos.map(\.id) ?? [])
+        let onScreen = Set(currentGroup?.photos.map(\.id) ?? [])
         scores = r.scores
         faces = r.faces
         if Passes.grouped.contains(key) {  // groups change as more photos are analysed: take them wholesale
@@ -634,20 +617,10 @@ public final class ReviewModel {
         markSelection(.keep)
     }
 
-    /// Marks the selected photos; only a pass and Unsure have marks. The selection stays on the photo, unless a filter hides it.
+    /// Marks the selected photos; only a pass and Unsure have marks. The selection stays on the photo.
     public func markSelection(_ d: Decision) {
         guard canMark else { return }
-        let one = selected.count == 1
-        let before = order
-        let at = anchor.flatMap { before.firstIndex(of: $0) }
         mark(selected, d)
-        guard one, let at else { return pruneSelection() }
-        let ids = order
-        if let a = anchor, ids.contains(a) { return }  // the selection stays: arrows move it
-        // The filter hid the photo: select the one that took its place.
-        guard !ids.isEmpty else { return clearSelection() }
-        selected = [ids[min(at, ids.count - 1)]]
-        anchor = ids[min(at, ids.count - 1)]
     }
 
     // MARK: Selection
@@ -876,7 +849,7 @@ public final class ReviewModel {
 
     /// ⌥↓ / ⌥↑: selects the first photo of the next or previous section (a group in Bursts and Similar, else a month).
     public func moveSection(by delta: Int) {
-        let gs = shownGroups
+        let gs = groups
         guard hasSections, !gs.isEmpty else { return }
         let at = anchor.flatMap { a in gs.firstIndex { $0.photos.contains { $0.id == a } } }
         let i = at.map { min(gs.count - 1, max(0, $0 + delta)) } ?? (delta > 0 ? 0 : gs.count - 1)
@@ -1161,7 +1134,7 @@ extension ReviewModel {
     /// The anchor's section, or the first one to review: where Return, K and 1–9 act, and in a pass the
     /// one section on screen.
     public var currentGroup: BurstGroup? {
-        let gs = shownGroups
+        let gs = groups
         return anchor.flatMap { a in gs.first { $0.photos.contains { $0.id == a } } }
             ?? gs.first
     }
@@ -1169,7 +1142,7 @@ extension ReviewModel {
     /// "Burst 12 of 847" above a pass's section: where the section on screen is among those left.
     public var focusPosition: String? {
         guard inPass, let g = currentGroup else { return nil }
-        let gs = shownGroups
+        let gs = groups
         let unit =
             switch view.passKey {
             case "bursts": "Burst"
@@ -1205,12 +1178,12 @@ extension ReviewModel {
     /// Return, or a section's Accept button: files the section as marked, then selects the next one.
     public func confirm(_ section: BurstGroup? = nil) async {
         guard canConfirm, let g = section ?? currentGroup else { return }
-        await confirm(full(g), name: Self.confirmLabel)
+        await confirm(g, name: Self.confirmLabel)
     }
 
     /// K in a pass: every photo of the current section is kept, then accepted. One undo takes back both.
     public func keepAll() async {
-        guard inPass, canConfirm, let g = currentGroup.map(full) else { return }
+        guard inPass, canConfirm, let g = currentGroup else { return }
         let before = snapshot
         for p in g.photos {
             decisions[p.id] = .keep
@@ -1275,7 +1248,7 @@ extension ReviewModel {
             status = Self.nothingToConfirm
             return
         }
-        let gs = shownGroups
+        let gs = groups
         let at = gs.firstIndex { $0.best == section.best }
         let next = at.flatMap { $0 + 1 < gs.count ? gs[$0 + 1] : nil }
         let ids = Set(section.photos.map(\.id))
@@ -1291,9 +1264,6 @@ extension ReviewModel {
             anchor = id
         }
     }
-
-    /// The whole section: Show Only Remove hides its Keep photos, and Accept covers them too.
-    private func full(_ g: BurstGroup) -> BurstGroup { groups.first { $0.best == g.best } ?? g }
 }
 
 // MARK: Overview
@@ -1426,7 +1396,7 @@ extension ReviewModel {
             return "\(Passes.title(g.best) ?? g.best) · \(g.photos.count.formatted(.number.locale(locale)))"
         }
         if isGrouped {
-            let marks = full(g).photos.map { decisions[$0.id] }
+            let marks = g.photos.map { decisions[$0.id] }
             let n = { (d: Decision) in marks.count { $0 == d } }
             let fmt = { (x: Int) in x.formatted(.number.locale(locale)) }
             return [

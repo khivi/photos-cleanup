@@ -22,7 +22,7 @@ struct ReviewScreen: View {
     }
 
     private var items: [PassPhoto] {
-        model.view == .deleted ? model.deleted.map { PassPhoto(photo: $0) } : model.shownPhotos
+        model.view == .deleted ? model.deleted.map { PassPhoto(photo: $0) } : model.photos
     }
 
     private var selection: Binding<ReviewView?> {
@@ -152,17 +152,6 @@ struct ReviewScreen: View {
         ToolbarItem {
             Button(model.inspectorToggleLabel, systemImage: "info.circle") { model.showsInspector.toggle() }
                 .accessibilityIdentifier("inspector-toggle")
-        }
-        if model.canFilter {
-            ToolbarItem {
-                @Bindable var model = model
-                Toggle(
-                    ReviewModel.onlyDeleteLabel, systemImage: "line.3.horizontal.decrease.circle",
-                    isOn: $model.onlyDelete
-                )
-                .help(ReviewModel.onlyDeleteLabel)
-                .accessibilityIdentifier("only-delete-toggle")
-            }
         }
         if model.view == .deleted {
             ToolbarItem {
@@ -320,7 +309,7 @@ struct ReviewScreen: View {
                         }
                     } else if model.hasSections {
                         let verdicts = Dictionary(model.photos.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-                        ForEach(model.shownGroups, id: \.best) { group in
+                        ForEach(model.groups, id: \.best) { group in
                             Section {
                                 ForEach(group.photos) { photo in
                                     cell(verdicts[photo.id] ?? PassPhoto(photo: photo))
@@ -566,9 +555,6 @@ struct ReviewCommands: Commands {
             Button(model?.aspectToggleLabel ?? "Show Whole Photos") { model?.aspectFit.toggle() }
                 .disabled(model == nil)
             Divider()
-            Button(ReviewModel.onlyDeleteLabel) { model?.onlyDelete.toggle() }
-                .keyboardShortcut("d", modifiers: [.command, .option])
-                .disabled(model?.canFilter != true)
             Button("Next Section") { model?.moveSection(by: 1) }
                 .keyboardShortcut(.downArrow, modifiers: .option)
                 .disabled(model?.canMoveSection != true)
