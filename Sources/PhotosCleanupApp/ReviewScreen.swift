@@ -180,14 +180,16 @@ struct ReviewScreen: View {
                     .accessibilityIdentifier("send-back")
             }
         }
-        if model.showsApply {
-            ToolbarItem {
-                Button(model.applyButtonLabel) { Task { await model.askApply() } }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!model.canApply)
-                    .accessibilityIdentifier("apply")
-            }
+        if model.showsApplyInToolbar {
+            ToolbarItem { applyButton }
         }
+    }
+
+    private var applyButton: some View {
+        Button(model.applyButtonLabel) { Task { await model.askApply() } }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.canApply)
+            .accessibilityIdentifier("apply")
     }
 
     /// One line under the grid for what used to be banners: after a move, To be deleted's albums, errors.
@@ -255,7 +257,10 @@ struct ReviewScreen: View {
     /// pass also where the section on screen is, and its Keep All and Accept.
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(model.summary).font(.headline).accessibilityIdentifier("pass-summary")
+            HStack(spacing: 12) {
+                Text(model.summary).font(.headline).accessibilityIdentifier("pass-summary")
+                if model.showsApplyInHeader { applyButton }
+            }
             if let caption = model.passCaption {
                 Text(caption).help(model.captionHelp ?? "")
                     .font(.callout).foregroundStyle(.secondary)
