@@ -141,7 +141,6 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
 
     await m.addImportFolder(root)
     #expect(m.importSummary == "2 new · 3 to move")
-    #expect(m.sidebar.first { $0.title == "Transfer" }?.items.map(\.badge) == [nil, 2])
     #expect(m.importSortPreview == "1 → Done\n2 → Import")
     #expect(loadImportFolders(defaults: defaults).map(\.url.canonical) == [root.canonical])
 

@@ -244,7 +244,8 @@ public final class ReviewModel {
         public var id: String { title }
     }
 
-    /// Cleanup (Overview, the passes, Unsure), Review (Pending, To be deleted), Transfer (Export, Import), built from `tabs`.
+    /// Cleanup (Overview, the passes, Unsure) and Review (Pending, To be deleted), built from `tabs`.
+    /// Export and Import open from the File menu.
     public var sidebar: [SidebarSection] {
         func item(_ t: (view: ReviewView, title: String, help: String)) -> SidebarItem {
             let n: Int? =
@@ -254,8 +255,7 @@ public final class ReviewModel {
                 case .unsure: unsure.count
                 case .deleted: deleted.count
                 case .pending: pending.count
-                case .export: export.destination == nil ? nil : export.pending
-                case .importFolders: importScans.values.map(\.newCount).reduce(0, +)
+                case .export, .importFolders: nil
                 }
             let job = t.view.passKey.flatMap(job)
             let showsZero = t.view == .unsure || t.view.passKey != nil
@@ -265,13 +265,12 @@ public final class ReviewModel {
                     separator: "\n"),
                 icon: Self.icons[t.view] ?? "photo",
                 badge: n.flatMap { $0 > 0 || showsZero ? $0 : nil },
-                progress: t.view == .export && export.running ? exportFraction : job?.fraction)
+                progress: job?.fraction)
         }
         func items(_ keep: (ReviewView) -> Bool) -> [SidebarItem] { Self.tabs.filter { keep($0.view) }.map(item) }
         return [
             SidebarSection(title: "Cleanup", items: items { $0.passKey != nil || $0 == .unsure || $0 == .overview }),
             SidebarSection(title: "Review", items: items { $0 == .pending || ($0 == .deleted && !deleted.isEmpty) }),
-            SidebarSection(title: "Transfer", items: items { $0 == .export || $0 == .importFolders }),
         ]
     }
 
@@ -1029,6 +1028,9 @@ public final class ReviewModel {
         return
             "\(applyNotExported.formatted()) of them \(applyNotExported == 1 ? "isn’t" : "aren’t") in your export: run Export first to keep a copy."
     }
+
+    /// The Apply dialog offers Export… beside its warning that Photos holds the only copy.
+    public var applyOffersExport: Bool { !pendingDeletes.isEmpty && applyExportWarning != nil }
 
     static func photos(_ n: Int) -> String { "\(n.formatted()) \(n == 1 ? "photo" : "photos")" }
 

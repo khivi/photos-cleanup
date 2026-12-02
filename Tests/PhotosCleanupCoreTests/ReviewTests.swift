@@ -262,7 +262,7 @@ extension ReviewModel {
                 "Overview", "Screenshots", "Paperwork", "Bursts", "Similar", "Low Quality", "Videos", "Unsure",
                 "Apply to Photos", "In Delete Me Albums", "Export", "Import",
             ])
-        #expect(m.sidebar.map(\.title) == ["Cleanup", "Review", "Transfer"])
+        #expect(m.sidebar.map(\.title) == ["Cleanup", "Review"])
         await m.refreshCounts()
         #expect(badge(m, .unsure) == 0)  // an inbox: 0 shows
         #expect(badge(m, .deleted) == nil)
@@ -280,12 +280,8 @@ extension ReviewModel {
         let (c, _) = try await makeCleanup(shots("a", "b"), verdicts: ["a": dropV], judge: FakeJudge(off: "off"))
         let m = ReviewModel(cleanup: c, dir: tempDir())
         let titles = m.sidebar.map { $0.items.map(\.title) }
-        #expect(m.sidebar.map(\.title) == ["Cleanup", "Review", "Transfer"])
-        #expect(
-            titles == [
-                ["Overview"] + Passes.all.map(\.title) + ["Unsure"], ["Apply to Photos"],
-                ["Export", "Import"],
-            ])
+        #expect(m.sidebar.map(\.title) == ["Cleanup", "Review"])
+        #expect(titles == [["Overview"] + Passes.all.map(\.title) + ["Unsure"], ["Apply to Photos"]])
         // Nothing counted yet; Unsure is read at launch.
         #expect(
             m.sidebar.flatMap(\.items).allSatisfy { $0.badge == ($0.view == .unsure ? 0 : nil) && !$0.help.isEmpty })
@@ -1144,7 +1140,9 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
                 "1 photo to keep, in “Photos Cleanup - Keep”", ReviewModel.applyDeleteNote,
                 "No export is set up, so Photos holds the only copy. Run Export first to keep one.",
             ])
+        #expect(m.applyOffersExport)
         await m.apply()
+        #expect(!m.applyOffersExport)
         #expect(Set(lib.deletes.withLock { $0 }.flatMap { $0 }) == Set(ids.dropFirst()))
         #expect(sent(lib) == [Passes.keepAlbum: [ids[0]]])
         #expect(m.pending.isEmpty && !m.undoManager.canUndo && m.deleted.isEmpty)

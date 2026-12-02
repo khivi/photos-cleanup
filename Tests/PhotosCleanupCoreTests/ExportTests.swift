@@ -90,12 +90,10 @@ let utc = TimeZone(identifier: "UTC")!
     await model.select(.export)
     #expect(model.exportCountsLabel == "No destination")
     #expect(!model.canExport)
-    #expect(model.sidebar.first { $0.title == "Transfer" }?.items.first?.badge == nil)
 
     await model.setExportDestination(dest)
     #expect(model.exportCountsLabel == "0 in export · 3 to copy")
     #expect(model.exportLastLabel() == "Never exported")
-    #expect(model.sidebar.first { $0.title == "Transfer" }?.items.first?.badge == 3)
     #expect(model.canExport)
 
     await model.select(.deleted)
@@ -105,7 +103,6 @@ let utc = TimeZone(identifier: "UTC")!
     await model.pollExport()  // what the screen's poll does
     await model.select(.export)
     #expect(model.exportCountsLabel == "3 in export · 0 to copy")
-    #expect(model.sidebar.first { $0.title == "Transfer" }?.items.first?.badge == nil)
     await model.select(.deleted)
     #expect(model.banner?.contains("export") == false)
 }

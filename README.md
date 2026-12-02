@@ -193,19 +193,19 @@ To change this later, open System Settings > Privacy & Security > Automation.
 
 ## Back up and bring in old photos
 
-Two tools sit apart from cleanup, under Transfer in the sidebar. Most people need them rarely: before a big Apply, or when they find an old drive of photos.
+Two tools sit apart from cleanup, in the File menu. Most people need them rarely: before a big Apply, or when they find an old drive of photos.
 
 ### Export: back up your library
 
 Export copies every photo and video in your library to a folder or disk.
 It includes hidden photos and every frame of a burst.
 
-1. Open Export in the sidebar, under Transfer.
+1. Choose File > Export….
 2. Click Choose… and pick a folder or disk.
 3. Click Export Now.
 
 The first run copies everything. Later runs copy only photos that are new or changed in Photos.
-The sidebar badge shows how many photos still need copying.
+The Export screen shows how many photos still need copying.
 Click Stop at any time. The next Export Now continues where it stopped.
 
 The export looks like this:
@@ -225,7 +225,7 @@ Export runs 4 downloads at a time.
 If a photo fails, Export lists it. The next run tries it again.
 
 The Apply dialog warns you when photos it will delete are not in your export yet.
-Run Export before Apply to keep a copy.
+Click Export… in the dialog to run Export before Apply and keep a copy.
 
 ### Import: bring old photos into Photos
 
@@ -233,7 +233,7 @@ Import checks a folder of old photos (backups, old laptops, scans, downloads) ag
 It finds the files you already have, so you import only the rest.
 It never writes to your library: you import in Photos.
 
-1. Open Import in the sidebar, under Transfer.
+1. Choose File > Import Folder….
 2. Click Add Folder… and pick a folder. Import checks it.
 3. Read the counts: how many files are new, already in your library, copies, and other files.
 4. Click Sort into Done and Import… and confirm. The files move inside the folder.
