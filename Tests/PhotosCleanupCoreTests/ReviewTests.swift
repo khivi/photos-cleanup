@@ -1311,18 +1311,18 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m.summary == "5 photos · keeping 2 · removing 3")
         #expect(
             m.groups.map { m.header($0, locale: en, timeZone: utc) } == [
-                "Jan 2, 2024 · keeping 1 · removing 1 similar photo",
-                "Jan 1, 2024 · keeping 1 · removing 2 similar photos",
+                "Burst on Jan 2, 2024 · keeping 1 · removing 1 similar photo",
+                "Burst on Jan 1, 2024 · keeping 1 · removing 2 similar photos",
             ])
         m.mark(["x"], .unsure)
         m.mark(["p"], .keep)
         m.onlyDelete = true  // the header counts the whole group, not what the filter shows
         #expect(
             m.shownGroups.map { m.header($0, locale: en, timeZone: utc) } == [
-                "Jan 1, 2024 · keeping 1 · removing 1 similar photo · 1 unsure"
+                "Burst on Jan 1, 2024 · keeping 1 · removing 1 similar photo · 1 unsure"
             ])
         m.onlyDelete = false
-        #expect(m.header(m.groups[0], locale: en, timeZone: utc) == "Jan 2, 2024 · keeping 2")
+        #expect(m.header(m.groups[0], locale: en, timeZone: utc) == "Burst on Jan 2, 2024 · keeping 2")
         #expect(m.othersLabel == "Other shots from this burst")
         await m.select(.unsure)
         #expect(m.othersLabel == nil)

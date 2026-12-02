@@ -1404,7 +1404,7 @@ extension ReviewModel {
 extension ReviewModel {
     /// A section header: "October 2026 · 214" for a month, "Q3 2024" or "2024" for a quarter or year, then in a pass
     /// "keeping 200 · removing 14"; in Bursts and Similar
-    /// "Jan 1, 2024 · keeping 1 · removing 5 similar photos", counted over the whole group.
+    /// "Burst on Jan 1, 2024 · keeping 1 · removing 5 similar photos", counted over the whole group.
     public func header(_ g: BurstGroup, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         if view == .pending { return "\(g.best) · \(g.photos.count.formatted(.number.locale(locale)))" }
         if view == .unsure {
@@ -1415,7 +1415,9 @@ extension ReviewModel {
             let n = { (d: Decision) in marks.count { $0 == d } }
             let fmt = { (x: Int) in x.formatted(.number.locale(locale)) }
             return [
-                g.dateLabel(locale: locale, timeZone: timeZone), "keeping \(fmt(n(.keep)))",
+                [view.passKey == "similar" ? "Moment" : "Burst", g.dateLabel(locale: locale, timeZone: timeZone)]
+                    .compactMap { $0 }.joined(separator: " on "),
+                "keeping \(fmt(n(.keep)))",
                 n(.delete) > 0 ? "removing \(fmt(n(.delete))) similar \(n(.delete) == 1 ? "photo" : "photos")" : nil,
                 n(.unsure) > 0 ? "\(fmt(n(.unsure))) unsure" : nil,
             ].compactMap { $0 }.joined(separator: " · ")
