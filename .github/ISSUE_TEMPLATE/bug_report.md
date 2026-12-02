@@ -14,7 +14,7 @@ labels: bug
 - macOS version:
 - Install method: <!-- brew cask / from source -->
 
-## Log output (from source: /tmp/photos-cleanup-app.log)
+## Log output (from source: .build/photos-cleanup-app.log)
 
 ```text
 
