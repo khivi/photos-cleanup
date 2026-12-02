@@ -209,7 +209,7 @@ public final class ReviewModel {
                 "Copies every photo and video to a folder or disk. Each run copies only what’s new or changed."
             ),
             (
-                .importFolders, "Find New Photos",
+                .importFolders, "Import",
                 "Sorts folders of old photos into Already in Photos and Not in Photos, to import in Photos."
             ),
         ]
@@ -1668,10 +1668,10 @@ extension ReviewModel {
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    public static let importNextTitle = "Import the New Photos in Photos"
+    public static let importNextTitle = "Finish the Import in Photos"
     /// The app never adds to the library: Photos imports, with its own duplicate check.
     public static let importNextSteps = """
-        Photos Cleanup doesn’t add photos to your library. To copy the new ones in:
+        Photos Cleanup sorted the folder but doesn’t add photos to your library. To finish:
 
         1. In Photos, import the Not in Photos folder: click Open in Photos, or choose File > Import in Photos.
         2. Click Import All New Items.

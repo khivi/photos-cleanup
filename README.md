@@ -227,17 +227,17 @@ If a photo fails, Export lists it. The next run tries it again.
 The Apply dialog warns you when photos it will delete are not in your export yet.
 Click Export… in the dialog to run Export before Apply and keep a copy.
 
-### Find New Photos: bring old photos into Photos
+### Import: bring old photos into Photos
 
-Find New Photos checks a folder of old photos (backups, old laptops, scans, downloads) against your library.
+Import checks a folder of old photos (backups, old laptops, scans, downloads) against your library.
 It finds the files you already have, so you import only the rest.
 It never writes to your library: you import in Photos.
 
-1. Choose File > Find New Photos….
+1. Choose File > Import….
 2. Click Add Folder… and pick a folder. Photos Cleanup checks it.
 3. Read the counts: how many files are in Photos, not in Photos, and other files.
-4. Click Sort Files… and confirm. The files move inside the folder.
-5. Click Open in Photos. Photos shows its import window for the `Not in Photos` folder. Click Import All New Items.
+4. Click Import… and confirm. The files move inside the folder.
+5. Photos Cleanup tells you how to finish in Photos. Click Open in Photos. Photos shows its import window for the `Not in Photos` folder. Click Import All New Items.
 6. In Photos, open Utilities > Duplicates and merge any duplicates. See Duplicates, below.
 7. In Photos Cleanup, click Check Again. Files you imported move from `Not in Photos` to `Already in Photos`.
 
@@ -251,7 +251,7 @@ After the sort, the folder holds:
 | `Removed` | Files whose photo you later merged or deleted in Photos | Nothing. Import never offers them again. |
 
 Other files stay where they are.
-Older versions named these folders `Done` and `Import`. Sort Files moves what they hold into the new folders.
+Older versions named these folders `Done` and `Import`. Import moves what they hold into the new folders.
 Inside each of these folders, the paths match the original folder.
 
 `Check date` is beside `Not in Photos`, so importing `Not in Photos` never takes these files by accident.

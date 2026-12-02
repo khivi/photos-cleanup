@@ -62,7 +62,7 @@ struct ImportView: View {
         .task(id: model.importFolder) {  // checks aren't saved: check a folder the first time it's shown
             if let url = model.importFolder, model.importScans[url] == nil { await model.checkImportFolder(url) }
         }
-        .confirmationDialog("Sort this folder?", isPresented: $confirmingSort) {
+        .confirmationDialog("Import from this folder?", isPresented: $confirmingSort) {
             Button("Sort") {
                 Task {
                     await model.sortImportFolder()
@@ -104,7 +104,7 @@ struct ImportView: View {
                             .accessibilityIdentifier("import-check")
                         Spacer()
                         // Already sorted: it only shows how to import in Photos.
-                        Button("Sort Files…") {
+                        Button("Import…") {
                             if model.canSortImport { confirmingSort = true } else { showingNext = true }
                         }
                         .disabled(!model.canSortImport && model.importInbox == nil)
@@ -118,7 +118,7 @@ struct ImportView: View {
                     }
                 } footer: {
                     Text(
-                        "Sort Files moves new files into Not in Photos, files you already have into Already in Photos, and files with no camera date into Check date. After importing in Photos, click Check Again."
+                        "Import moves new files into Not in Photos, files you already have into Already in Photos, and files with no camera date into Check date. After importing in Photos, click Check Again."
                     )
                     .foregroundStyle(.secondary)
                 }

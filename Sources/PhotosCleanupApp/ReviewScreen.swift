@@ -574,7 +574,7 @@ struct ReviewCommands: Commands {
         CommandGroup(replacing: .importExport) {
             Button("Export…") { if let model { Task { await model.select(.export) } } }
                 .disabled(model == nil)
-            Button("Find New Photos…") { if let model { Task { await model.select(.importFolders) } } }
+            Button("Import…") { if let model { Task { await model.select(.importFolders) } } }
                 .disabled(model == nil)
         }
         CommandGroup(replacing: .undoRedo) {
