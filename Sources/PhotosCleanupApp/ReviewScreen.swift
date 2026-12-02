@@ -537,7 +537,7 @@ struct ReviewCommands: Commands {
             Button("Preview") { model?.togglePreview() }.disabled(model == nil)
             Button(model?.deleteInPhotosLabel ?? "Delete in Photos…") { Task { await model?.deleteInPhotos() } }
                 .disabled(model?.canDeleteInPhotos != true)
-            Button(model?.applyButtonLabel ?? "Apply to Photos…") { Task { await model?.askApply() } }
+            Button(model?.applyButtonLabel ?? "Apply Accepted…") { Task { await model?.askApply() } }
                 .disabled(model?.canApply != true)
             Button(ReviewModel.sendBackLabel) { model?.sendBack() }.disabled(model?.canSendBack != true)
                 .accessibilityIdentifier("commit-menu")

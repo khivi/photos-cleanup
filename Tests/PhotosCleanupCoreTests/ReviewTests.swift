@@ -649,7 +649,7 @@ extension ReviewModel {
         #expect(m.overviewHeadline == "1 photo to review")
         #expect(
             m.overviewNotes == [
-                "2 accepted, not in Photos yet: Apply to Photos… deletes the Remove ones, after macOS asks, and keeps the rest."
+                "2 accepted, not in Photos yet: Apply Accepted… deletes the Remove ones, after macOS asks, and keeps the rest."
             ])
         await m.apply()
         await m.select(.overview)
