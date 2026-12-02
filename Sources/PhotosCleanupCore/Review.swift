@@ -1671,13 +1671,15 @@ extension ReviewModel {
     public static let importNextTitle = "Finish the Import in Photos"
     /// The app never adds to the library: Photos imports, with its own duplicate check.
     public static let importNextSteps = """
-        Photos Cleanup sorted the folder but doesn’t add photos to your library. To finish:
+        Photos Cleanup sorted the folder into 3 folders. It doesn’t add photos to your library.
 
-        1. In Photos, import the Not in Photos folder: click Open in Photos, or choose File > Import in Photos.
-        2. Click Import All New Items.
-        3. Back here, click Check Again. Imported files move to Already in Photos.
+        Not in Photos: import it in Photos. Click Open in Photos, then Import All New Items.
 
-        Files in Check date have no camera date. Import them on their own, then fix their dates in Photos.
+        Check date: no camera date. Import these on their own, then fix their dates in Photos.
+
+        Already in Photos: you have these. Delete the folder once you’ve checked it.
+
+        After importing, click Check Again here.
         """
 }
 
