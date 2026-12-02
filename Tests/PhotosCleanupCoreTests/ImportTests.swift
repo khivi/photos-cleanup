@@ -34,22 +34,25 @@ private func moves(_ rows: [ImportRow], skip: [String] = []) -> [String: String]
             row(.new, "Import/f.jpg"),  // already waiting
             row(.inLibrary, "Import/g.jpg", match: "G"),  // imported since
             row(.newUndated, "Check date/j.jpg"),  // waiting beside Import/: stays
-            row(.removed, "Done/r.jpg", match: "R"),  // its photo merged or deleted since
-            row(.liveVideo, "Done/r.mov"),  // goes with it
+            row(.removed, "Already in Photos/r.jpg", match: "R"),  // its photo merged or deleted since
+            row(.liveVideo, "Already in Photos/r.mov"),  // goes with it
             row(.removed, "Removed/s.jpg"),  // stays
-            row(.copy, "Done/t.jpg", match: "Removed/s.jpg"),  // a removed photo's copy follows it
+            row(.copy, "Already in Photos/t.jpg", match: "Removed/s.jpg"),  // a removed photo's copy follows it
             row(.inLibraryByName, "Check date/k.jpg", match: "K"),  // imported and its date fixed
-            row(.new, "Done/h.jpg"),  // deleted from the library since
+            row(.new, "Already in Photos/h.jpg"),  // deleted from the library since
             row(.skipped, "Export/i.jpg"),
         ], skip: ["Export"])
     #expect(
         m == [
-            "2012/a.jpg": "Done/2012/a.jpg", "2012/a.mov": "Done/2012/a.mov", "2012/aO.aae": "Done/2012/aO.aae",
+            "2012/a.jpg": "Already in Photos/2012/a.jpg", "2012/a.mov": "Already in Photos/2012/a.mov",
+            "2012/aO.aae": "Already in Photos/2012/aO.aae",
             "2012/b.jpg": "Import/2012/b.jpg", "2012/Live Videos/b.mov": "Import/2012/b.mov",
-            "copies/a.jpg": "Done/copies/a.jpg",
+            "copies/a.jpg": "Already in Photos/copies/a.jpg",
             "2012/c.jpg": "Check date/2012/c.jpg", "2012/d.jpg": "Check date/2012/d.jpg",
-            "Import/g.jpg": "Done/g.jpg", "Done/h.jpg": "Import/h.jpg", "Check date/k.jpg": "Done/k.jpg",
-            "Done/r.jpg": "Removed/r.jpg", "Done/r.mov": "Removed/r.mov", "Done/t.jpg": "Removed/t.jpg",
+            "Import/g.jpg": "Already in Photos/g.jpg", "Already in Photos/h.jpg": "Import/h.jpg",
+            "Check date/k.jpg": "Already in Photos/k.jpg",
+            "Already in Photos/r.jpg": "Removed/r.jpg", "Already in Photos/r.mov": "Removed/r.mov",
+            "Already in Photos/t.jpg": "Removed/t.jpg",
         ])
 }
 
@@ -57,7 +60,7 @@ private func moves(_ rows: [ImportRow], skip: [String] = []) -> [String: String]
     let lib = "Old.photoslibrary/originals/"
     #expect(
         moves([row(.inLibrary, lib + "a.jpg", match: "A"), row(.libraryCache, "Old.photoslibrary/resources/x")])
-            == ["Old.photoslibrary": "Done/Old.photoslibrary"])
+            == ["Old.photoslibrary": "Already in Photos/Old.photoslibrary"])
     #expect(moves([row(.inLibrary, lib + "a.jpg", match: "A"), row(.new, lib + "b.jpg")]).isEmpty)
 }
 
@@ -102,14 +105,15 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     #expect(scan.apply().isEmpty)
     let fm = FileManager.default
     for p in [
-        "Done/2024/IMG_1.jpg", "Done/backup/IMG_1.jpg", "Import/2024/IMG_2.jpg", "Check date/2024/scan.jpg",
+        "Already in Photos/2024/IMG_1.jpg", "Already in Photos/backup/IMG_1.jpg", "Import/2024/IMG_2.jpg",
+        "Check date/2024/scan.jpg",
     ] {
         #expect(fm.fileExists(atPath: root.appending(path: p).path), "\(p)")
     }
     #expect(fm.fileExists(atPath: root.appending(path: "2024/notes.txt").path))  // not a photo: stays
     #expect(!fm.fileExists(atPath: root.appending(path: "backup").path))  // emptied, dropped
 
-    // A rerun after importing: Import/ moves to Done/. A Delete Me photo counts as removed from the
+    // A rerun after importing: Import/ moves to Already in Photos/. A Delete Me photo counts as removed from the
     // library: its files (and copies) go to Removed/, not back to Import/.
     let later = FakeLibrary([
         Photo(uuid: "A", date: taken, albums: ["All - Delete Me"]),
@@ -118,9 +122,9 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     later.sizes.withLock { $0 = ["A": (64, 48), "B": (64, 48)] }
     let again = try await Importer(library: later).scan(root)
     let to = Dictionary(uniqueKeysWithValues: again.moves.map { ($0.from, $0.to) })
-    #expect(to["Import/2024/IMG_2.jpg"] == "Done/2024/IMG_2.jpg")
-    #expect(to["Done/2024/IMG_1.jpg"] == "Removed/2024/IMG_1.jpg")
-    #expect(to["Done/backup/IMG_1.jpg"] == "Removed/backup/IMG_1.jpg")
+    #expect(to["Import/2024/IMG_2.jpg"] == "Already in Photos/2024/IMG_2.jpg")
+    #expect(to["Already in Photos/2024/IMG_1.jpg"] == "Removed/2024/IMG_1.jpg")
+    #expect(to["Already in Photos/backup/IMG_1.jpg"] == "Removed/backup/IMG_1.jpg")
     #expect((again.fromDone, again.toRemoved) == (0, 2))
 }
 
@@ -141,7 +145,9 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
 
     await m.addImportFolder(root)
     #expect(m.importSummary == "2 new · 3 to move")
-    #expect(m.importSortPreview == "1 → Done\n2 → Import")
+    #expect(
+        m.importSortPreview
+            == "2 not in Photos: to the Import folder\n1 already in Photos: to the Already in Photos folder")
     #expect(loadImportFolders(defaults: defaults).map(\.url.canonical) == [root.canonical])
 
     await m.sortImportFolder()
@@ -173,7 +179,7 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     let again = try await Importer(library: lib).scan(root)
     #expect(again.moves.isEmpty)
     let moved = Dictionary(uniqueKeysWithValues: again.rows.map { ($0.rel, $0.match) })
-    #expect(moved["Done/trip/IMG_1.jpg"] == "B" && moved["Done/trip/IMG_2.jpg"] == "A")
+    #expect(moved["Already in Photos/trip/IMG_1.jpg"] == "B" && moved["Already in Photos/trip/IMG_2.jpg"] == "A")
 }
 
 @Test func importManifestRecordsWhatDoneStandsFor() {
@@ -183,7 +189,7 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
         row(.copy, "copies/a.jpg", match: "2012/a.jpg"),  // its original's photo
         row(.new, "2012/b.jpg"),
         row(.inLibrary, "Import/g.jpg", match: "G"),
-        row(.new, "Done/h.jpg"),  // leaving Done/
+        row(.new, "Already in Photos/h.jpg"),  // leaving it
         row(.inLibrary, "Old.photoslibrary/originals/p.jpg", match: "P"),  // its package moves whole
     ]
     #expect(
@@ -201,7 +207,7 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     try jpeg(root.appending(path: "trip/IMG_1.jpg"), 64, 48, taken: "2024:01:01 10:00:00")
     try jpeg(root.appending(path: "trip/IMG_2.jpg"), 64, 48, taken: "2024:01:01 10:00:00", gray: 0.2)
     #expect(try await Importer(library: lib).scan(root).apply().isEmpty)
-    let manifest = root.appending(path: "Done/manifest.tsv")
+    let manifest = root.appending(path: "Already in Photos/manifest.tsv")
     #expect(try String(contentsOf: manifest, encoding: .utf8) == "trip/IMG_1.jpg\tB\ntrip/IMG_2.jpg\tA\n")
 
     // Names that would now pair the frames the other way: the recorded decisions stand.
@@ -209,28 +215,56 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     let again = try await Importer(library: lib).scan(root)
     #expect(again.moves.isEmpty)
     let match = Dictionary(uniqueKeysWithValues: again.rows.map { ($0.rel, $0.match) })
-    #expect(match["Done/trip/IMG_1.jpg"] == "B" && match["Done/trip/IMG_2.jpg"] == "A")
+    #expect(match["Already in Photos/trip/IMG_1.jpg"] == "B" && match["Already in Photos/trip/IMG_2.jpg"] == "A")
 
     // B deleted from the library: its file goes to Removed/ for good, and its row goes.
     let later = FakeLibrary([Photo(uuid: "A", date: taken)])
     later.sizes.withLock { $0 = ["A": (64, 48)] }
     later.files.withLock { $0 = ["A": ["img_2.jpg"]] }
     let after = try await Importer(library: later).scan(root)
-    #expect(after.moves == [ImportMove(from: "Done/trip/IMG_1.jpg", to: "Removed/trip/IMG_1.jpg")])
+    #expect(after.moves == [ImportMove(from: "Already in Photos/trip/IMG_1.jpg", to: "Removed/trip/IMG_1.jpg")])
     #expect(after.apply().isEmpty)
     #expect(try String(contentsOf: manifest, encoding: .utf8) == "trip/IMG_2.jpg\tA\n")
     let settled = try await Importer(library: later).scan(root)
     #expect(settled.moves.isEmpty)
     #expect(settled.rows.first { $0.rel == "Removed/trip/IMG_1.jpg" }?.status == .removed)
 
-    // A byte copy of it left in Done/ follows it, rather than going back to Import/.
-    try FileManager.default.createDirectory(at: root.appending(path: "Done/again"), withIntermediateDirectories: true)
+    // A byte copy of it left in Already in Photos/ follows it, rather than going back to Import/.
+    try FileManager.default.createDirectory(
+        at: root.appending(path: "Already in Photos/again"), withIntermediateDirectories: true)
     try FileManager.default.copyItem(
-        at: root.appending(path: "Removed/trip/IMG_1.jpg"), to: root.appending(path: "Done/again/IMG_1.jpg"))
+        at: root.appending(path: "Removed/trip/IMG_1.jpg"),
+        to: root.appending(path: "Already in Photos/again/IMG_1.jpg"))
     #expect(
         try await Importer(library: later).scan(root).moves == [
-            ImportMove(from: "Done/again/IMG_1.jpg", to: "Removed/again/IMG_1.jpg")
+            ImportMove(from: "Already in Photos/again/IMG_1.jpg", to: "Removed/again/IMG_1.jpg")
         ])
+}
+
+@Test func importMovesAnOldDoneFolderWithItsDecisions() async throws {
+    let taken = exifFormatter("yyyy:MM:dd HH:mm:ss").date(from: "2024:01:01 10:00:00")!
+    let lib = FakeLibrary([Photo(uuid: "A", date: taken), Photo(uuid: "B", date: taken)])
+    lib.sizes.withLock { $0 = ["A": (64, 48), "B": (64, 48)] }
+    lib.files.withLock { $0 = ["A": ["img_2.jpg"], "B": ["img_1.jpg"]] }
+    let root = tempDir()
+    let fm = FileManager.default
+    try jpeg(root.appending(path: "Done/trip/IMG_1.jpg"), 64, 48, taken: "2024:01:01 10:00:00")
+    try jpeg(root.appending(path: "Done/trip/IMG_2.jpg"), 64, 48, taken: "2024:01:01 10:00:00", gray: 0.2)
+    // Recorded the other way round from what the names now say: the decisions move with the files.
+    let recorded = "trip/IMG_1.jpg\tA\ntrip/IMG_2.jpg\tB\n"
+    try recorded.write(to: root.appending(path: "Done/manifest.tsv"), atomically: true, encoding: .utf8)
+
+    let scan = try await Importer(library: lib).scan(root)
+    #expect(
+        scan.moves
+            == ["IMG_1.jpg", "IMG_2.jpg"].map {
+                ImportMove(from: "Done/trip/" + $0, to: "Already in Photos/trip/" + $0)
+            })
+    #expect(scan.apply().isEmpty)
+    #expect(!fm.fileExists(atPath: root.appending(path: "Done").path))
+    let manifest = root.appending(path: ImportScan.manifestPath)
+    #expect(try String(contentsOf: manifest, encoding: .utf8) == recorded)
+    #expect(try await Importer(library: lib).scan(root).moves.isEmpty)
 }
 
 @Test func importTakesEveryReencodeOfAPhotoButNotABurstSiblings() async throws {
@@ -324,7 +358,8 @@ private func contents(_ dir: URL) -> [String] {
     lib.sizes.withLock { $0 = ["A": (64, 48)] }
     let (root, outside) = try rootAndOutside()
     try jpeg(root.appending(path: "IMG_1.jpg"), 64, 48, taken: "2024:01:01 10:00:00")
-    try FileManager.default.createSymbolicLink(at: root.appending(path: "Done"), withDestinationURL: outside)
+    try FileManager.default.createSymbolicLink(
+        at: root.appending(path: "Already in Photos"), withDestinationURL: outside)
 
     let scan = try await Importer(library: lib).scan(root)
     #expect(!scan.manifest.isEmpty)

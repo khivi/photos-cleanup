@@ -161,7 +161,7 @@ try FileManager.default.createDirectory(at: out, withIntermediateDirectories: tr
 try FileManager.default.copyItem(at: manifest, to: out.appending(path: "manifest.json"))
 for e in entries { try write(draw(e.scene, e.width, e.height), to: out.appending(path: e.file), date: date(e)) }
 
-// Import sample: copies of library photos (Done), photos the library lacks (Import), one without a camera date (Check date).
+// Import sample: copies of library photos (Already in Photos), photos the library lacks (Import), one without a camera date (Check date).
 let copies = entries.filter { $0.scene.kind == "landscape" && $0.date != nil }
 for (i, e) in copies.prefix(2).enumerated() {
     try write(draw(e.scene, e.width, e.height), to: sample.appending(path: "Trip/IMG_\(4001 + i).jpg"), date: date(e))

@@ -35,6 +35,6 @@ Importing a few screenshots and a few quick back-to-back photos into Photos is e
 macOS 27 AND APPLE INTELLIGENCE
 Screenshots and Paperwork use Apple's on-device Foundation Models, which need macOS 27 or later with Apple Intelligence on. Without it, Screenshots still lists the screenshots but every one starts as Keep (the user can mark them by hand), Paperwork stays empty, and a note under the grid says why. Everything else (Bursts, Similar, Low Quality, Videos, Export, Import) works on macOS 15 or later using Vision, with no Apple Intelligence.
 
-EXPORT AND IMPORT (File menu: Export… and Import Folder…)
-Export copies photos and videos to a folder the user picks. Import sorts a folder the user picks into Done and Import subfolders on disk. Both touch only folders chosen in the macOS open panel, and never delete anything or change the Photos library.
+EXPORT AND IMPORT (File menu: Export… and Import…)
+Export copies photos and videos to a folder the user picks. Import sorts a folder the user picks into Already in Photos and Import subfolders on disk. Both touch only folders chosen in the macOS open panel, and never delete anything or change the Photos library.
 ```

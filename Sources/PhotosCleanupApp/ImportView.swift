@@ -61,11 +61,19 @@ struct ImportView: View {
         .task(id: model.importFolder) {  // checks aren't saved: check a folder the first time it's shown
             if let url = model.importFolder, model.importScans[url] == nil { await model.checkImportFolder(url) }
         }
-        .confirmationDialog("Sort into Done and Import?", isPresented: $confirmingSort) {
-            Button("Sort") { Task { await model.sortImportFolder() } }
-                .accessibilityIdentifier("import-sort-confirm")
+        .confirmationDialog("Import from this folder?", isPresented: $confirmingSort) {
+            Button("Import") {
+                Task {
+                    await model.sortImportFolder()
+                    if demoDirectory == nil, let inbox = model.importInbox { openInPhotos(inbox) }
+                }
+            }
+            .accessibilityIdentifier("import-sort-confirm")
         } message: {
-            Text(model.importSortPreview + "\n\nFiles move within the folder. Nothing is deleted.")
+            Text(
+                model.importSortPreview
+                    + "\n\nFiles move within the folder. Nothing is deleted. Photos then opens its import window for the Import folder."
+            )
         }
     }
 
@@ -89,25 +97,26 @@ struct ImportView: View {
                             .disabled(!model.canCheckImport)
                             .accessibilityIdentifier("import-check")
                         Spacer()
-                        Button("Sort into Done and Import…") { confirmingSort = true }
-                            .disabled(!model.canSortImport)
-                            .keyboardShortcut(.defaultAction)
-                            .accessibilityIdentifier("import-start")
+                        // Nothing left to sort: Import… only reopens Photos' import window.
+                        Button("Import…") {
+                            if model.canSortImport {
+                                confirmingSort = true
+                            } else if let inbox = model.importInbox {
+                                openInPhotos(inbox)
+                            }
+                        }
+                        .disabled(!model.canSortImport && (demoDirectory != nil || model.importInbox == nil))
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("import-start")
                     }
                     HStack {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                             .accessibilityIdentifier("import-show-in-finder")
                         Spacer()
-                        if demoDirectory == nil {
-                            Button("Open Import in Photos") { openInPhotos(model.importInbox!) }
-                                .disabled(model.importInbox == nil)
-                                .help("Photos shows its import window for the Import folder.")
-                                .accessibilityIdentifier("import-open-in-photos")
-                        }
                     }
                 } footer: {
                     Text(
-                        "Done: already in your library, or a copy of a file that is. Import: to bring into Photos. Check date, beside Import: files without a camera date, which Photos would date by when the file was copied; import them on their own and fix their dates. Removed: imported once, then merged or deleted in Photos; never brought back. After importing, check again: imported files move to Done."
+                        "Already in Photos: in your library, or a copy of a file that is. Delete it once you've checked. Import: to bring into Photos. Check date, beside Import: files without a camera date, which Photos would date by when the file was copied; import them on their own and fix their dates. Removed: imported once, then merged or deleted in Photos; never brought back. After importing, check again: imported files move to Already in Photos."
                     )
                     .foregroundStyle(.secondary)
                 }

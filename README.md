@@ -233,24 +233,25 @@ Import checks a folder of old photos (backups, old laptops, scans, downloads) ag
 It finds the files you already have, so you import only the rest.
 It never writes to your library: you import in Photos.
 
-1. Choose File > Import Folder….
+1. Choose File > Import….
 2. Click Add Folder… and pick a folder. Import checks it.
 3. Read the counts: how many files are new, already in your library, copies, and other files.
-4. Click Sort into Done and Import… and confirm. The files move inside the folder.
-5. Click Open Import in Photos. Photos shows its import window for the `Import` folder. Import the photos.
+4. Click Import… and confirm. The files move inside the folder.
+5. Photos shows its import window for the `Import` folder. Import the photos. Import… opens it again later.
 6. In Photos, open Utilities > Duplicates and merge any duplicates. See Duplicates, below.
-7. In Photos Cleanup, click Check Again. Files you imported move from `Import` to `Done`.
+7. In Photos Cleanup, click Check Again. Files you imported move from `Import` to `Already in Photos`.
 
 After the sort, the folder holds:
 
 | Folder | What is in it | What to do |
 | --- | --- | --- |
-| `Done` | Files already in your library, and copies of them | Nothing. Keep or delete them. |
+| `Already in Photos` | Files already in your library, and copies of them | Nothing. Keep or delete them. |
 | `Import` | Files not in your library | Import them in Photos (step 5). |
 | `Check date` | New files with no camera date | Set the date in Photos after you import them. |
 | `Removed` | Files whose photo you later merged or deleted in Photos | Nothing. Import never offers them again. |
 
 Other files stay where they are.
+Older versions named `Already in Photos` `Done`. Check Again moves what `Done` holds, with its records.
 Inside each of these folders, the paths match the original folder.
 
 `Check date` is beside `Import`, so importing `Import` never takes these files by accident.
@@ -268,7 +269,7 @@ How Import decides that a file is already in your library:
 - **Exact copies** in the folder count as copies of the first one.
 - **Delete Me:** photos in a Delete Me album count as not in your library.
 
-`Done/manifest.tsv` records which library photo each file in `Done` stands for.
+`Already in Photos/manifest.tsv` records which library photo each file in `Already in Photos` stands for.
 Check Again keeps that decision while the photo is in your library, so files do not move back and forth.
 
 Import does not match a resized copy, for example a smaller export of a photo you have.

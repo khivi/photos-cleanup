@@ -210,7 +210,7 @@ public final class ReviewModel {
             ),
             (
                 .importFolders, "Import",
-                "Sorts folders of old photos into Done (already in your library) and Import (to bring into Photos)."
+                "Sorts folders of old photos into Already in Photos and Import (to bring into Photos)."
             ),
         ]
 
@@ -1642,9 +1642,14 @@ extension ReviewModel {
     /// The confirmation's text: what the sort moves where.
     public var importSortPreview: String {
         guard let s = importScan else { return "" }
-        var lines = ["\(s.toDone.formatted()) → Done", "\(s.toImport.formatted()) → Import"]
-        if s.fromDone > 0 { lines.append("\(s.fromDone.formatted()) of them from Done: not in your library") }
-        if s.toRemoved > 0 { lines.append("\(s.toRemoved.formatted()) → Removed: removed from your library since") }
+        var lines = [
+            "\(s.toImport.formatted()) not in Photos: to the Import folder",
+            "\(s.toDone.formatted()) already in Photos: to the Already in Photos folder",
+        ]
+        if s.fromDone > 0 { lines.append("\(s.fromDone.formatted()) of the new ones were in Already in Photos") }
+        if s.toRemoved > 0 {
+            lines.append("\(s.toRemoved.formatted()) removed from Photos since: to the Removed folder")
+        }
         return lines.joined(separator: "\n")
     }
 
