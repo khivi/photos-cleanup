@@ -260,7 +260,7 @@ struct ReviewScreen: View {
                     }
                     Button(ReviewModel.skipLabel) {
                         focused = true
-                        model.skip()
+                        Task { await model.skip() }
                     }
                     .help(model.skipHelp)
                     .disabled(!model.canSkip)

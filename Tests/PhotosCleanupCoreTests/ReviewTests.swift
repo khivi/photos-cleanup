@@ -1262,14 +1262,16 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m.decision(a.photos[1].id) == .keep && m.pending.isEmpty && m.groups.count == 2)
     }
 
-    @Test func skipShowsTheNextSectionAndWrapsRound() async throws {
+    @Test func skipShowsTheNextSectionThenTheNextPass() async throws {
         let (m, _, _) = try await twoBursts()
         let (a, b) = (m.groups[0], m.groups[1])
         #expect(m.canSkip && m.currentGroup?.best == a.best)
-        m.skip()
-        #expect(m.currentGroup?.best == b.best && m.pending.isEmpty && m.groups.count == 2)
-        m.skip()
-        #expect(m.currentGroup?.best == a.best)
+        await m.skip()
+        #expect(m.view == .pass("bursts") && m.currentGroup?.best == b.best && m.pending.isEmpty && m.groups.count == 2)
+        #expect(m.canSkip == (m.nextToReview != nil))
+        let next = m.nextToReview
+        await m.skip()
+        #expect(next == nil || m.view == next)
     }
 
     @Test func pickBestThenConfirmFilesOnlyThatPhotoAsKeep() async throws {

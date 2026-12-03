@@ -1177,11 +1177,15 @@ extension ReviewModel {
         await confirm(g, name: Self.confirmLabel)
     }
 
-    /// Skip in a pass: the next section comes on screen, wrapping round; this one stays, not accepted.
-    public var canSkip: Bool { inPass && groups.count > 1 }
-    public func skip() {
-        guard canSkip, let g = currentGroup, let i = groups.firstIndex(where: { $0.best == g.best }) else { return }
-        let next = groups[(i + 1) % groups.count]
+    /// Skip in a pass: the next section comes on screen, or after the last one the next pass. What is
+    /// skipped stays in the pass, not accepted.
+    public var canSkip: Bool { inPass && (!onLastSection || nextToReview != nil) }
+    private var onLastSection: Bool { currentGroup.map { $0.best == groups.last?.best } ?? true }
+    public func skip() async {
+        guard canSkip else { return }
+        if onLastSection { return await advance() }
+        guard let g = currentGroup, let i = groups.firstIndex(where: { $0.best == g.best }) else { return }
+        let next = groups[i + 1]
         sectionJump = (next.best, next.photos[0].id)
         selected = [next.photos[0].id]
         anchor = next.photos[0].id
