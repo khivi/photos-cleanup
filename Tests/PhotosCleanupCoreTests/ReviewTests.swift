@@ -1282,6 +1282,16 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m.showsApply)
     }
 
+    @Test func doubleClickInABurstPicksThatShotAsBest() async throws {
+        let (m, _, _) = try await twoBursts()
+        let a = m.groups[0]
+        let other = a.photos[1].id
+        m.doubleTapped(other)
+        #expect(m.isBest(other) && m.decision(other) == .keep)
+        #expect(a.photos.filter { $0.id != other }.allSatisfy { m.decision($0.id) == .delete })
+        #expect(m.pending.isEmpty)
+    }
+
     @Test func pickBestThenConfirmFilesOnlyThatPhotoAsKeep() async throws {
         let (m, _, _) = try await twoBursts()
         let gs = m.groups

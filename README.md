@@ -28,7 +28,7 @@ Or download the zip from the [latest release](https://github.com/khivi/photos-cl
 1. The app opens on Overview: how many photos each pass has to review. Click Start Cleanup, or pick a pass in the sidebar.
    Start Cleanup goes through the passes in order, with "step 3 of 7" and one bar across the top that fills as you accept. An empty pass offers Continue to the next. Picking a pass yourself hides the bar.
 2. Check the recommendations. A pass shows one section at a time, with its place in the header ("Burst 12 of 847"). The ★ in Bursts and Similar is the best shot; photos to remove are dimmed and tagged Remove.
-3. Fix any mark: ⌫, or a double-click, switches a photo between Keep and Remove. Can't decide? Press ? to mark it Unsure: accepting its section moves it to Unsure, under Cleanup, for later.
+3. Fix any mark: ⌫, or a double-click, switches a photo between Keep and Remove. In Bursts and Similar a double-click picks that shot as the best: it moves to the large spot and the rest are marked Remove. Can't decide? Press ? to mark it Unsure: accepting its section moves it to Unsure, under Cleanup, for later.
 4. Click Accept (shortcut: Return). Skip leaves the section for later and shows the next one. An accepted section leaves the pass and waits in Apply to Photos, and the next one opens. Nothing changes in Photos yet, and Undo (toolbar, ⌘Z) reverses it.
 5. Open Apply to Photos in the sidebar and click Apply N to Photos…. The dialog counts what will be deleted per pass. macOS then asks you to confirm the deletion. The rest go to "Photos Cleanup - Keep".
 6. Come back after your next import. The passes show only photos you haven't reviewed.
@@ -69,7 +69,7 @@ When every pass and Unsure are empty, the app says "Cleanup complete".
 | Return | Same as Accept: accept the section and go to the next |
 | 1–9 | In Bursts and Similar: pick photo N of the group as best (★); the rest are marked Remove |
 | K | Mark Keep |
-| ⌫ or double-click | Switch between Keep and Remove |
+| ⌫ or double-click | Switch between Keep and Remove. In Bursts and Similar, double-click picks the best shot |
 | ? | Mark unsure: it moves to Unsure when its section is accepted |
 | Space, Esc | Show or close the large preview (videos play) |
 | ⌘I | Show the Info panel: date, albums, and why the photo was picked |

@@ -639,9 +639,11 @@ public final class ReviewModel {
         }
     }
 
-    /// A double-click: selects `id` alone and toggles it between Keep and Remove, as ⌫ does.
+    /// A double-click: selects `id` alone. In Bursts and Similar it picks the photo as best; elsewhere it
+    /// toggles it between Keep and Remove, as ⌫ does.
     public func doubleTapped(_ id: String) {
         click(id)
+        if isGrouped { return pickBest(id) }
         markSelection(toggled)
     }
 
