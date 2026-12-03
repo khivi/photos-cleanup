@@ -62,6 +62,7 @@ Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not
 - [ ] **Short sessions:** a queue of ~30 photos with an estimated time, instead of a whole pass. A daily queue is fine; streaks and reminders stay out (see Not pursuing).
 - [ ] **Recent photos:** "Added this week: 249 photos, 18 screenshots, 6 blurry". PhotoKit has no public date-added, so this needs creation date or a seen-before list the app keeps.
 - [ ] **Progress stats:** photos removed and kept to date, from `decisions.jsonl`. Counts only: no GB (see Not pursuing).
+  Every applied decision is logged, in Application Support, from the release after 0.12.1; older logs held only photos with a verdict, so totals undercount before then. Still to do: the count and where it shows.
 - [ ] **Richer "Why this photo?":** reasons as a checklist (eyes open, largest face, screenshot, not in an album, not edited), for Remove marks too, not only the ★.
 - [ ] **Insights:** name a section by its story ("17 near-identical photos from one trip", "24 screenshots of directions or receipts") with Foundation Models.
 

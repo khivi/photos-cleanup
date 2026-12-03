@@ -388,21 +388,64 @@ private func atHours(_ hours: KeyValuePairs<String, Double>) -> [Photo] {
     await #expect(throws: LibraryError.accessDenied) { try await d.apply(delete: ["a": "bursts"], keep: [:]) }
 }
 
-@Test func applyLogsDecisionsAgainstVerdicts() async throws {
+/// Each row as "kind uuid decision verdict_keep", with "-" for a missing field.
+private func decisionRows(_ dir: URL) -> Set<String> {
+    Set(
+        readJSONLines(dir.appendingPathComponent(Cleanup.decisionsLog)).map { r in
+            ["kind", "uuid", "decision", "verdict_keep"].map { r[$0].map { "\($0)" } ?? "-" }.joined(separator: " ")
+        })
+}
+
+@Test func applyLogsEveryDecisionWithTheVerdictsItsPassShowed() async throws {
     let verdicts = [
         "a": Verdict(keep: false, kind: "receipt", reason: ""),  // user deletes: agree
         "b": Verdict(keep: false, kind: "ticket", reason: ""),  // user keeps: override
-        "d": Verdict(keep: false, kind: "receipt", reason: ""),  // deleted from a pass with no verdicts
-    ]  // c has no verdict: not logged
+        "d": Verdict(keep: false, kind: "receipt", reason: ""),  // Low Quality never shows a verdict
+    ]
     let dir = tempDir()
     let (c, _) = try await makeCleanup(
         "abcd".map { Photo(uuid: String($0)) }, verdicts: verdicts, judge: FakeJudge(off: "off"), cacheDir: dir)
     _ = try await c.apply(
         delete: ["a": "screenshots", "c": "screenshots", "d": "low-quality"], keep: ["b": "screenshots"])
-    let rows = readJSONLines(dir.appendingPathComponent(Cleanup.decisionsLog))
     #expect(
-        Set(rows.map { "\($0["kind"]!) \($0["uuid"]!) \(($0["verdict_keep"] as? Bool)!) \($0["decision"]!)" })
-            == ["screenshots a false delete", "screenshots b false keep"])
+        decisionRows(dir) == [
+            "screenshots a delete 0", "screenshots b keep 0", "screenshots c delete -", "low-quality d delete -",
+        ])
+}
+
+@Test func deleteLogsEachDeleteMePhotoAndACancelLogsNothing() async throws {
+    let photos = [
+        Photo(uuid: "s", albums: ["Screenshots - Delete Me"]), Photo(uuid: "l", albums: ["Bursts - Delete Me"]),
+        Photo(uuid: "n"),
+    ]
+    let dir = tempDir()
+    let (c, lib) = try await makeCleanup(photos, judge: FakeJudge(off: "off"), cacheDir: dir)
+    lib.leftWaiting.withLock { $0 = ["l"] }  // moved out of Delete Me in Photos: never deleted, never logged
+    lib.cancelsDelete.withLock { $0 = true }
+    #expect(try await c.delete(["s", "l", "n"]).deleted.isEmpty)
+    #expect(decisionRows(dir).isEmpty)
+    lib.cancelsDelete.withLock { $0 = false }
+    #expect(try await c.delete(["s", "n"]).deleted == ["s"])
+    #expect(decisionRows(dir) == ["- s delete -"])
+}
+
+@Test func theDecisionsLogMovesOutOfTheCacheFolder() async throws {
+    let (cache, logs) = (tempDir(), tempDir())
+    let old = cache.appendingPathComponent(Cleanup.decisionsLog)
+    try "{\"uuid\":\"old\"}\n".write(to: old, atomically: true, encoding: .utf8)
+    let c = Cleanup(
+        library: FakeLibrary([Photo(uuid: "a")]), judge: FakeJudge(off: "off"), cacheDir: cache, ignoreAlbums: [],
+        logDir: logs)
+    #expect(!FileManager.default.fileExists(atPath: old.path))
+    try await c.load()
+    _ = try await c.apply(delete: [:], keep: ["a": "bursts"])
+    #expect(
+        readJSONLines(logs.appendingPathComponent(Cleanup.decisionsLog)).map { $0["uuid"] as? String } == ["old", "a"])
+
+    try "{\"uuid\":\"older\"}\n".write(to: old, atomically: true, encoding: .utf8)
+    _ = Cleanup(library: FakeLibrary([]), judge: FakeJudge(), cacheDir: cache, ignoreAlbums: [], logDir: logs)
+    #expect(readJSONLines(logs.appendingPathComponent(Cleanup.decisionsLog)).count == 3)
+    #expect(!FileManager.default.fileExists(atPath: old.path))
 }
 
 @Test func footprintCountsMemoryInUse() throws {
