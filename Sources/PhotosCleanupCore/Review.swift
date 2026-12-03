@@ -1038,7 +1038,7 @@ public final class ReviewModel {
     public var applyButtonLabel: String {
         committing ? "Applying…" : "Apply \(pending.count.formatted()) Accepted…"
     }
-    /// The "Apply to Photos?" dialog is open.
+    /// The "Apply Accepted?" dialog is open.
     public var confirmingApply = false
 
     /// Opens the Apply dialog, once it knows which Remove photos the export lacks.

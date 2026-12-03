@@ -68,7 +68,7 @@ struct ReviewScreen: View {
                 }
                 .safeAreaInset(edge: .top, spacing: 0) { if !model.runSteps.isEmpty { runStrip } }
                 .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
-                .confirmationDialog("Apply to Photos?", isPresented: $model.confirmingApply) {
+                .confirmationDialog("Apply Accepted?", isPresented: $model.confirmingApply) {
                     Button("Apply") { Task { await model.apply() } }
                         .accessibilityIdentifier("apply-confirm")
                 } message: {
