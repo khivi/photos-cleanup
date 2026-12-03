@@ -1034,7 +1034,7 @@ public final class ReviewModel {
 
     public var canApply: Bool { !pending.isEmpty && !loading && !committing }
     public var applyButtonLabel: String {
-        committing ? "Applying…" : "Apply \(pending.count.formatted()) to Photos…"
+        committing ? "Applying…" : "Apply to Photos…"
     }
     /// The "Apply to Photos?" dialog is open.
     public var confirmingApply = false
@@ -1050,6 +1050,23 @@ public final class ReviewModel {
     }
 
     public static let sendBackLabel = "Send Back to Review"
+    public static let cancelAllLabel = "Cancel…"
+    /// Cancel… on Apply to Photos: every accepted photo, whatever is selected.
+    public var canCancelAll: Bool { !pending.isEmpty && !committing }
+    /// The Cancel… confirmation is open.
+    public var confirmingCancelAll = false
+    public var cancelAllTitle: String { "Cancel \(Self.photos(pending.count)) accepted?" }
+    public static let cancelAllNote = "They go back to their passes, unmarked. Nothing changes in Photos."
+    public func askCancelAll() {
+        confirmingCancelAll = canCancelAll
+    }
+    /// Every pending photo goes back to its pass, unmarked; one undo restores them.
+    public func cancelAll() {
+        guard canCancelAll else { return }
+        let before = snapshot
+        pending = [:]
+        changed(before, name: "Cancel Accepted")
+    }
     public var canSendBack: Bool { view == .pending && !selected.isEmpty && !committing }
 
     /// Pending photos the user changed their mind about: back to their pass, unmarked.

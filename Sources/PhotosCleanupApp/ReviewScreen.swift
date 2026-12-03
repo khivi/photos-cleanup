@@ -69,6 +69,12 @@ struct ReviewScreen: View {
                     InspectorView(model: model, thumbnails: thumbnails) { focused = true }
                         .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
                 }
+                .confirmationDialog(model.cancelAllTitle, isPresented: $model.confirmingCancelAll) {
+                    Button("Cancel Accepted", role: .destructive) { model.cancelAll() }
+                        .accessibilityIdentifier("cancel-all-confirm")
+                } message: {
+                    Text(ReviewModel.cancelAllNote)
+                }
                 .confirmationDialog("Apply to Photos?", isPresented: $model.confirmingApply) {
                     Button("Apply") { Task { await model.apply() } }
                         .accessibilityIdentifier("apply-confirm")
@@ -164,10 +170,10 @@ struct ReviewScreen: View {
         }
         if model.view == .pending {
             ToolbarItem {
-                Button(ReviewModel.sendBackLabel, systemImage: "arrow.uturn.backward") { model.sendBack() }
+                Button(ReviewModel.cancelAllLabel, systemImage: "arrow.uturn.backward") { model.askCancelAll() }
                     .labelStyle(.titleAndIcon)
-                    .disabled(!model.canSendBack)
-                    .accessibilityIdentifier("send-back")
+                    .disabled(!model.canCancelAll)
+                    .accessibilityIdentifier("cancel-all")
             }
         }
         if model.showsApply {

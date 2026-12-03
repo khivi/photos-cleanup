@@ -1121,7 +1121,7 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m.groups.map(\.best) == [second.best] && m.anchor == second.photos[0].id)
         let best = first.photos[0].id
         #expect(m.pending[best] == Pending(pass: "bursts", keep: true) && m.pending.count == first.photos.count)
-        #expect(m.applyButtonLabel == "Apply \(first.photos.count) to Photos…")
+        #expect(m.applyButtonLabel == "Apply to Photos…")
         #expect(!m.showsApply)
 
         m.undoManager.undo()
@@ -1182,6 +1182,23 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(again.pending.isEmpty)
         await again.select(.pass("bursts"))
         #expect(Set(again.photos.map(\.id)).isSuperset(of: g.photos.map(\.id)))  // back to review
+    }
+
+    @Test func cancelAllSendsEveryAcceptedPhotoBackWhateverIsSelected() async throws {
+        let (m, _, _) = try await twoBursts()
+        m.undoManager.groupsByEvent = false
+        let g = m.groups[0]
+        #expect(!m.canCancelAll)
+        await m.confirm(g)
+        await m.select(.pending)
+        #expect(m.selected.isEmpty && !m.canSendBack && m.canCancelAll)
+        #expect(m.cancelAllTitle == "Cancel \(g.photos.count) photos accepted?")
+        m.askCancelAll()
+        #expect(m.confirmingCancelAll && m.pending.count == g.photos.count)
+        m.cancelAll()
+        #expect(m.pending.isEmpty && !m.canCancelAll)
+        m.undoManager.undo()
+        #expect(m.pending.count == g.photos.count)
     }
 
     @Test func aNumberPicksTheBestWithoutConfirming() async throws {
