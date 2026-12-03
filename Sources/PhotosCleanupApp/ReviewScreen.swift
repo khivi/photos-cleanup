@@ -61,13 +61,14 @@ struct ReviewScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationTitle(model.windowTitle)
                 .navigationSubtitle(model.windowSubtitle)
+                // Inside .inspector: outside it, the insets draw over the header instead of pushing it down.
+                .safeAreaInset(edge: .top, spacing: 0) { if !model.runSteps.isEmpty { runStrip } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
                 .toolbar { toolbar }
                 .inspector(isPresented: $model.showsInspector) {
                     InspectorView(model: model, thumbnails: thumbnails) { focused = true }
                         .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
                 }
-                .safeAreaInset(edge: .top, spacing: 0) { if !model.runSteps.isEmpty { runStrip } }
-                .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
                 .confirmationDialog("Apply Accepted?", isPresented: $model.confirmingApply) {
                     Button("Apply") { Task { await model.apply() } }
                         .accessibilityIdentifier("apply-confirm")
