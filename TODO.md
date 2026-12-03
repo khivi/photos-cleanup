@@ -22,6 +22,7 @@ Not pursuing:
 - **Side-by-side compare in a group.** ←/→ in the preview flips between frames.
 - **Anything sorted by size, or "you can recover N GB".** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key.
 - **Show Only Remove.** Removed 2026-12-02: switching the grid to its empty state crashed 0.12.1 in AppKit's constraint update. Each section header counts its Keeps and Removes instead.
+- **Apply to Photos in the Apply dialog, not a tab.** The tab is a grid: select accepted photos and Send back to review before anything is deleted. A dialog can't hold that.
 - **Streaks, widgets, reminders, swiping, video compression, Live Photo → still.** Phone retention features; compression and conversion re-import through PhotoKit and lose metadata.
 
 ## Packaging and CI
@@ -64,8 +65,6 @@ Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not
 - [ ] **Progress stats:** photos removed and kept to date, from `decisions.jsonl`. Counts only: no GB (see Not pursuing).
 - [ ] **Richer "Why this photo?":** reasons as a checklist (eyes open, largest face, screenshot, not in an album, not edited), for Remove marks too, not only the ★.
 - [ ] **Insights:** name a section by its story ("17 near-identical photos from one trip", "24 screenshots of directions or receipts") with Foundation Models.
-
-- [ ] **Fold Apply to Photos into the Apply dialog?** The sidebar then holds only cleanup queues.
 
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
 
