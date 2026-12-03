@@ -377,7 +377,7 @@ public final class ReviewModel {
     /// Window subtitle: "N in Delete Me albums" and the like. A pass and Unsure show their counts in the
     /// header above the grid instead, beside the buttons the counts are about.
     public var windowSubtitle: String { loading ? "Loading…" : showsHeader ? "" : summary }
-    /// The header above the grid: counts, the caption, and in a pass Keep All and Accept.
+    /// The header above the grid: counts, the caption, and in a pass Skip and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
     /// Apply counts what waits in Apply to Photos; beside the Delete Me albums that number reads as theirs.
@@ -388,7 +388,7 @@ public final class ReviewModel {
     /// Delete in Photos can run now: the To be deleted view, not empty.
     public var canDeleteInPhotos: Bool { view == .deleted && !loading && !deleting && !deleted.isEmpty }
     public var inspectorToggleLabel: String { showsInspector ? "Hide Info" : "Show Info" }
-    public static let keepAllLabel = "Keep All"
+    public static let skipLabel = "Skip"
     public static let focusNote = "Nothing is deleted until you click Apply to Photos…"
     public static let safetyNote = "\(focusNote) Deleted photos stay in Recently Deleted for 30 days."
     public static let deleteMeBadge = "✗ Delete Me"
@@ -608,12 +608,11 @@ public final class ReviewModel {
         !selected.isEmpty && selected.allSatisfy { decisions[$0] == .delete } ? .keep : .delete
     }
 
-    /// K: in a pass, keeps the whole section and accepts it; in Unsure, marks the selection Keep.
-    public var keepKeyLabel: String { inPass ? Self.keepAllLabel : Decision.keep.label }
-    public var canKeepKey: Bool { inPass ? canConfirm : canMark }
+    /// K: marks the selection Keep.
+    public var keepKeyLabel: String { Decision.keep.label }
+    public var canKeepKey: Bool { canMark }
     public func keepKey() async {
         guard canKeepKey else { return }
-        if inPass { return await keepAll() }
         markSelection(.keep)
     }
 
@@ -1181,15 +1180,14 @@ extension ReviewModel {
         await confirm(g, name: Self.confirmLabel)
     }
 
-    /// K in a pass: every photo of the current section is kept, then accepted. One undo takes back both.
-    public func keepAll() async {
-        guard inPass, canConfirm, let g = currentGroup else { return }
-        let before = snapshot
-        for p in g.photos {
-            decisions[p.id] = .keep
-            touched.insert(p.id)
-        }
-        await confirm(g, name: Self.keepAllLabel, undoTo: before)
+    /// Skip in a pass: the next section comes on screen, wrapping round; this one stays, not accepted.
+    public var canSkip: Bool { inPass && groups.count > 1 }
+    public func skip() {
+        guard canSkip, let g = currentGroup, let i = groups.firstIndex(where: { $0.best == g.best }) else { return }
+        let next = groups[(i + 1) % groups.count]
+        sectionJump = (next.best, next.photos[0].id)
+        selected = [next.photos[0].id]
+        anchor = next.photos[0].id
     }
 
     /// A photo's ☆, or a number key: this photo becomes its group's ★ and Keep, the rest Delete. Not confirmed:
@@ -1231,7 +1229,7 @@ extension ReviewModel {
         "Accept this \(sectionUnit)" + (inPass ? "" : ": files its Keep and Remove marks; Unsure photos stay")
             + (isCurrent(g) ? " (Return)" : "")
     }
-    public var keepAllHelp: String { "Keep every photo in this \(sectionUnit), then accept it (K)" }
+    public var skipHelp: String { "Leave this \(sectionUnit) for later and show the next one" }
     public static let pickBestLabel = "Pick as Best"
     public func pickBestHelp(_ id: String) -> String {
         "Pick as best: keep this photo, mark the rest of the group Remove" + (keyNumber(id).map { " (\($0))" } ?? "")

@@ -1253,17 +1253,23 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m.showsEmptyState && m.emptyStateLabel == ReviewModel.emptyState)
     }
 
-    @Test func kKeepsTheWholeSectionAndAcceptsIt() async throws {
+    @Test func kMarksTheSelectionKeepWithoutAccepting() async throws {
         let (m, _, _) = try await twoBursts()
-        m.undoManager.groupsByEvent = false
         let a = m.groups[0]
-        #expect(m.keepKeyLabel == ReviewModel.keepAllLabel && m.canKeepKey)
+        m.click(a.photos[1].id)
+        #expect(m.keepKeyLabel == Decision.keep.label && m.canKeepKey)
         await m.keepKey()
-        #expect(m.pending.keys.sorted() == a.photos.map(\.id).sorted() && m.pending.values.allSatisfy(\.keep))
-        #expect(m.groups.count == 1 && m.undoManager.undoActionName == ReviewModel.keepAllLabel)
-        m.undoManager.undo()  // one undo: back in the pass, with Vision's marks
-        #expect(m.pending.isEmpty && m.groups.count == 2)
-        #expect(a.photos.map { m.decision($0.id) } == [.keep, .delete] && m.touched.isEmpty)
+        #expect(m.decision(a.photos[1].id) == .keep && m.pending.isEmpty && m.groups.count == 2)
+    }
+
+    @Test func skipShowsTheNextSectionAndWrapsRound() async throws {
+        let (m, _, _) = try await twoBursts()
+        let (a, b) = (m.groups[0], m.groups[1])
+        #expect(m.canSkip && m.currentGroup?.best == a.best)
+        m.skip()
+        #expect(m.currentGroup?.best == b.best && m.pending.isEmpty && m.groups.count == 2)
+        m.skip()
+        #expect(m.currentGroup?.best == a.best)
     }
 
     @Test func pickBestThenConfirmFilesOnlyThatPhotoAsKeep() async throws {

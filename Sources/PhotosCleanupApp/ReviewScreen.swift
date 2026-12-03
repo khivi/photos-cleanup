@@ -244,7 +244,7 @@ struct ReviewScreen: View {
     }
 
     /// Above the grid, outside its ScrollView so it stays put: the counts and the pass's caption; in a
-    /// pass also where the section on screen is, and its Keep All and Accept.
+    /// pass also where the section on screen is, and its Skip and Accept.
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
@@ -261,14 +261,13 @@ struct ReviewScreen: View {
                         Text(at).font(.subheadline.weight(.semibold)).accessibilityIdentifier("focus-position")
                         Text(ReviewModel.focusNote).font(.callout).foregroundStyle(.secondary)
                     }
-                    Button(ReviewModel.keepAllLabel, systemImage: "checkmark") {
+                    Button(ReviewModel.skipLabel) {
                         focused = true
-                        Task { await model.keepAll() }
+                        model.skip()
                     }
-                    .labelStyle(.titleAndIcon)
-                    .help(model.keepAllHelp)
-                    .disabled(!model.canKeepKey)
-                    .accessibilityIdentifier("keep-all")
+                    .help(model.skipHelp)
+                    .disabled(!model.canSkip)
+                    .accessibilityIdentifier("skip")
                     Button(ReviewModel.confirmLabel) {
                         focused = true
                         Task { await model.confirm(g) }
@@ -514,7 +513,6 @@ struct ReviewCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Photo") {
-            // K keeps the whole section in a pass, the selection in Unsure.
             Button(model?.keepKeyLabel ?? Decision.keep.label) { Task { await model?.keepKey() } }
                 .keyboardShortcut("k", modifiers: [])
                 .accessibilityIdentifier("mark-keep")
