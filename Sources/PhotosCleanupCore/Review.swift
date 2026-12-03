@@ -380,8 +380,8 @@ public final class ReviewModel {
     /// The header above the grid: the caption, and in a pass Skip and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
-    /// Apply counts what waits in Apply to Photos; beside the Delete Me albums that number reads as theirs.
-    public var showsApply: Bool { !pending.isEmpty && view != .deleted }
+    /// Apply sits only on Apply to Photos, beside what it applies; in a pass its count read as the pass's.
+    public var showsApply: Bool { !pending.isEmpty && view == .pending }
     /// Delete in Photos can run now: the To be deleted view, not empty.
     public var canDeleteInPhotos: Bool { view == .deleted && !loading && !deleting && !deleted.isEmpty }
     public var inspectorToggleLabel: String { showsInspector ? "Hide Info" : "Show Info" }

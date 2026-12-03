@@ -1122,7 +1122,7 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         let best = first.photos[0].id
         #expect(m.pending[best] == Pending(pass: "bursts", keep: true) && m.pending.count == first.photos.count)
         #expect(m.applyButtonLabel == "Apply \(first.photos.count) to Photos…")
-        #expect(m.showsApply)
+        #expect(!m.showsApply)
 
         m.undoManager.undo()
         #expect(m.groups.count == 2 && m.pending.isEmpty && m.decision(best) == .keep)
@@ -1272,6 +1272,14 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         let next = m.nextToReview
         await m.skip()
         #expect(next == nil || m.view == next)
+    }
+
+    @Test func applyShowsOnlyOnApplyToPhotos() async throws {
+        let (m, _, _) = try await twoBursts()
+        await m.confirm()
+        #expect(!m.pending.isEmpty && !m.showsApply)
+        await m.select(.pending)
+        #expect(m.showsApply)
     }
 
     @Test func pickBestThenConfirmFilesOnlyThatPhotoAsKeep() async throws {

@@ -30,7 +30,7 @@ Or download the zip from the [latest release](https://github.com/khivi/photos-cl
 2. Check the recommendations. A pass shows one section at a time, with its place in the header ("Burst 12 of 847"). The ★ in Bursts and Similar is the best shot; photos to remove are dimmed and tagged Remove.
 3. Fix any mark: ⌫, or a double-click, switches a photo between Keep and Remove. Can't decide? Press ? to mark it Unsure: accepting its section moves it to Unsure, under Cleanup, for later.
 4. Click Accept (shortcut: Return). Skip leaves the section for later and shows the next one. An accepted section leaves the pass and waits in Apply to Photos, and the next one opens. Nothing changes in Photos yet, and Undo (toolbar, ⌘Z) reverses it.
-5. Click Apply to Photos…. The dialog counts what will be deleted per pass. macOS then asks you to confirm the deletion. The rest go to "Photos Cleanup - Keep".
+5. Open Apply to Photos in the sidebar and click Apply N to Photos…. The dialog counts what will be deleted per pass. macOS then asks you to confirm the deletion. The rest go to "Photos Cleanup - Keep".
 6. Come back after your next import. The passes show only photos you haven't reviewed.
 
 Apply to Photos, under Review, lists what you accepted by album. Select photos there and click Send Back to Review to change your mind. The list is saved, so it survives a quit.
