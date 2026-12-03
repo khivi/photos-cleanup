@@ -54,7 +54,6 @@ Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores 
 
 - [ ] **Check #34 in the app** before it leaves draft: Apply to Photos… in the toolbar, Skip beside Accept, "Still working" in an empty pass, a double-click switching Keep and Remove.
 - [ ] **Import screenshot**, when a page needs one: from a sample folder with a neutral path (the demo's is under `.build/`).
-- [ ] **Delete in Photos… re-checks Delete Me albums.** `Cleanup.delete` uses album membership from launch, so a photo moved out of a Delete Me album in Photos since then is still deleted (it is in the list and the macOS prompt). Needs a `PhotoLibrary` method that fetches the current members of the waiting albums, plus its fake.
 
 Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
 

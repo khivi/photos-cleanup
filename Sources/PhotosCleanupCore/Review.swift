@@ -883,16 +883,23 @@ public final class ReviewModel {
         status = nil
         defer { deleting = false }
         do {
-            let gone = Set(try await cleanup.delete(deleted.map(\.id)))
+            let result = try await cleanup.delete(deleted.map(\.id))
+            let gone = Set(result.deleted).union(result.left)
             guard !gone.isEmpty else { return }
             deleted.removeAll { gone.contains($0.id) }
             for id in gone { deletedAlbum[id] = nil }
             clearSelection()
-            forgetUndo()  // a confirm's undo would bring back deleted photos
+            if !result.deleted.isEmpty { forgetUndo() }  // a confirm's undo would bring back deleted photos
             await loadCounts()
             deletedNotExported = await exporter?.missing(deleted.map(\.id)) ?? 0
-            status =
-                "Deleted \(gone.count) \(gone.count == 1 ? "photo" : "photos"). Photos keeps them in Recently Deleted for 30 days."
+            let n = result.deleted.count
+            let l = result.left.count
+            status = [
+                n > 0
+                    ? "Deleted \(n) \(n == 1 ? "photo" : "photos"). Photos keeps them in Recently Deleted for 30 days."
+                    : nil,
+                l > 0 ? "\(l) \(l == 1 ? "photo" : "photos") left Delete Me in Photos; not deleted." : nil,
+            ].compactMap { $0 }.joined(separator: " ")
         } catch {
             status = "\(error)"
         }

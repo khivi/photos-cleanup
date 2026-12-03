@@ -486,6 +486,19 @@ extension ReviewModel {
         #expect(await c.photos.map(\.uuid).sorted() == ["k", "n"])
     }
 
+    @Test func deleteInPhotosSkipsPhotosMovedOutOfDeleteMe() async throws {
+        let (c, lib) = try await makeCleanup(waiting(), judge: FakeJudge(off: "off"))
+        lib.leftWaiting.withLock { $0 = ["u"] }
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.deleted)
+        await m.deleteInPhotos()
+        #expect(lib.deletes.withLock { $0 } == [["s"]])
+        #expect(m.deleted.isEmpty && m.status?.hasSuffix(" 1 photo left Delete Me in Photos; not deleted.") == true)
+        await m.refreshCounts()
+        #expect(m.deleted.isEmpty)
+        #expect(await c.photos.map(\.uuid).sorted() == ["k", "n", "u"])
+    }
+
     @Test func cancelledDeleteDeletesNothing() async throws {
         let (c, lib) = try await makeCleanup(waiting(), judge: FakeJudge(off: "off"))
         lib.cancelsDelete.withLock { $0 = true }
@@ -1433,6 +1446,7 @@ private struct AddFails: PhotoLibrary {
     func vision(_ uuids: [String]) -> [String: VisionResult?] { base.vision(uuids) }
     func add(album: String, uuids: [String]) throws -> Int { throw LibraryError.failed("album refused") }
     func delete(uuids: [String]) throws -> Int { try base.delete(uuids: uuids) }
+    func waitingMembers() throws -> Set<String> { try base.waitingMembers() }
     func exportable() throws -> [ExportItem] { try base.exportable() }
     func exportName(_ uuid: String) -> String? { base.exportName(uuid) }
     func export(_ uuid: String, stem: String, to dest: URL) async throws {
