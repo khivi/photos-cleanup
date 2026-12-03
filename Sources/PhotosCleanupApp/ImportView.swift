@@ -66,7 +66,7 @@ struct ImportView: View {
             Button("Sort") {
                 Task {
                     await model.sortImportFolder()
-                    showingNext = true
+                    showingNext = model.importFailures.isEmpty
                 }
             }
             .accessibilityIdentifier("import-sort-confirm")
