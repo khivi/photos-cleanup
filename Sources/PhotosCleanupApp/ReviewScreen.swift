@@ -243,11 +243,10 @@ struct ReviewScreen: View {
         .accessibilityIdentifier("cleanup-progress")
     }
 
-    /// Above the grid, outside its ScrollView so it stays put: the counts and the pass's caption; in a
+    /// Above the grid, outside its ScrollView so it stays put: the pass's caption; in a
     /// pass also where the section on screen is, and its Skip and Accept.
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(model.summary).font(.headline).accessibilityIdentifier("pass-summary")
             if let caption = model.passCaption {
                 Text(caption).help(model.captionHelp ?? "")
                     .font(.callout).foregroundStyle(.secondary)

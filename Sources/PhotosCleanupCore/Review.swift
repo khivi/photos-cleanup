@@ -374,10 +374,10 @@ public final class ReviewModel {
 
     /// Window title: the sidebar item's title.
     public var windowTitle: String { Self.tabs.first { $0.view == view }?.title ?? "" }
-    /// Window subtitle: "N in Delete Me albums" and the like. A pass and Unsure show their counts in the
-    /// header above the grid instead, beside the buttons the counts are about.
-    public var windowSubtitle: String { loading ? "Loading…" : showsHeader ? "" : summary }
-    /// The header above the grid: counts, the caption, and in a pass Skip and Accept.
+    /// Window subtitle: the view's counts, "7 photos · keeping 4 · removing 3" in a pass. Not in the
+    /// header, where they would read as the section's.
+    public var windowSubtitle: String { loading ? "Loading…" : summary }
+    /// The header above the grid: the caption, and in a pass Skip and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
     /// Apply counts what waits in Apply to Photos; beside the Delete Me albums that number reads as theirs.

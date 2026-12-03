@@ -716,7 +716,7 @@ extension ReviewModel {
         let (c, _) = try await makeCleanup([Photo(uuid: "a", screenshot: true)], judge: FakeJudge(off: "off"))
         let m = ReviewModel(cleanup: c, dir: tempDir())
         await m.select(.pass("screenshots"))
-        #expect(m.summary == "1 photo · keeping 1 · removing 0" && m.showsHeader && m.windowSubtitle.isEmpty)
+        #expect(m.summary == "1 photo · keeping 1 · removing 0" && m.showsHeader && m.windowSubtitle == m.summary)
         #expect(m.windowTitle == "Screenshots")
         m.mark(["a"], .delete)
         #expect(m.summary == "1 photo · keeping 0 · removing 1")

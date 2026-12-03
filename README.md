@@ -34,7 +34,7 @@ Or download the zip from the [latest release](https://github.com/khivi/photos-cl
 6. Come back after your next import. The passes show only photos you haven't reviewed.
 
 Apply to Photos, under Review, lists what you accepted by album. Select photos there and click Send Back to Review to change your mind. The list is saved, so it survives a quit.
-The header above the grid counts the photos you keep and remove, and says what the pass recommends; hover it for how. Marks stay when you switch to another view.
+The window subtitle counts the photos you keep and remove. The header above the grid says what the pass recommends; hover it for how. Marks stay when you switch to another view.
 
 | Pass | Finds | Starts as Remove |
 | --- | --- | --- |
