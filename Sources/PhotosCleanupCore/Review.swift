@@ -382,9 +382,6 @@ public final class ReviewModel {
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
     /// Apply counts what waits in Apply to Photos; beside the Delete Me albums that number reads as theirs.
     public var showsApply: Bool { !pending.isEmpty && view != .deleted }
-    /// In a pass, Apply sits beside the counts in the header; elsewhere in the toolbar.
-    public var showsApplyInHeader: Bool { showsApply && showsHeader }
-    public var showsApplyInToolbar: Bool { showsApply && !showsHeader }
     /// Delete in Photos can run now: the To be deleted view, not empty.
     public var canDeleteInPhotos: Bool { view == .deleted && !loading && !deleting && !deleted.isEmpty }
     public var inspectorToggleLabel: String { showsInspector ? "Hide Info" : "Show Info" }

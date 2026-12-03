@@ -1122,7 +1122,7 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         let best = first.photos[0].id
         #expect(m.pending[best] == Pending(pass: "bursts", keep: true) && m.pending.count == first.photos.count)
         #expect(m.applyButtonLabel == "Apply \(first.photos.count) to Photos…")
-        #expect(m.showsApplyInHeader && !m.showsApplyInToolbar)
+        #expect(m.showsApply)
 
         m.undoManager.undo()
         #expect(m.groups.count == 2 && m.pending.isEmpty && m.decision(best) == .keep)

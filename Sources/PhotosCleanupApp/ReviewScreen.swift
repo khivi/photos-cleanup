@@ -170,7 +170,7 @@ struct ReviewScreen: View {
                     .accessibilityIdentifier("send-back")
             }
         }
-        if model.showsApplyInToolbar {
+        if model.showsApply {
             ToolbarItem { applyButton }
         }
     }
@@ -247,10 +247,7 @@ struct ReviewScreen: View {
     /// pass also where the section on screen is, and its Skip and Accept.
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Text(model.summary).font(.headline).accessibilityIdentifier("pass-summary")
-                if model.showsApplyInHeader { applyButton }
-            }
+            Text(model.summary).font(.headline).accessibilityIdentifier("pass-summary")
             if let caption = model.passCaption {
                 Text(caption).help(model.captionHelp ?? "")
                     .font(.callout).foregroundStyle(.secondary)

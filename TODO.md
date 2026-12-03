@@ -51,7 +51,7 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply keeps "Apply" (it deletes and files Keeps); Delete in Photos… keeps "delete" (it only deletes). Decided 2026-12-02: the tab of accepted photos is "Apply to Photos"; its button reads "Apply N to Photos…", the same name, with the count of accepted photos. Decided 2026-12-03: "Apply N Accepted…" was tried and dropped, because it didn't match the tab.
 
-- [ ] **Check #34 in the app** before it leaves draft: the Apply button beside a pass's counts, "Still working" in an empty pass, a double-click switching Keep and Remove.
+- [ ] **Check #34 in the app** before it leaves draft: Apply to Photos… in the toolbar, Skip beside Accept, "Still working" in an empty pass, a double-click switching Keep and Remove.
 - [ ] **Import screenshot**, when a page needs one: from a sample folder with a neutral path (the demo's is under `.build/`).
 - [ ] **Delete in Photos… re-checks Delete Me albums.** `Cleanup.delete` uses album membership from launch, so a photo moved out of a Delete Me album in Photos since then is still deleted (it is in the list and the macOS prompt). Needs a `PhotoLibrary` method that fetches the current members of the waiting albums, plus its fake.
 
