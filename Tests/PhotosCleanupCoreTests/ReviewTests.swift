@@ -649,7 +649,7 @@ extension ReviewModel {
         #expect(m.overviewHeadline == "1 photo to review")
         #expect(
             m.overviewNotes == [
-                "2 accepted, not in Photos yet: Apply Accepted… deletes the Remove ones, after macOS asks, and keeps the rest."
+                "2 accepted, not in Photos yet: Apply to Photos… deletes the Remove ones, after macOS asks, and keeps the rest."
             ])
         await m.apply()
         await m.select(.overview)
@@ -1121,7 +1121,7 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m.groups.map(\.best) == [second.best] && m.anchor == second.photos[0].id)
         let best = first.photos[0].id
         #expect(m.pending[best] == Pending(pass: "bursts", keep: true) && m.pending.count == first.photos.count)
-        #expect(m.applyButtonLabel == "Apply \(first.photos.count) Accepted…")
+        #expect(m.applyButtonLabel == "Apply \(first.photos.count) to Photos…")
         #expect(m.showsApplyInHeader && !m.showsApplyInToolbar)
 
         m.undoManager.undo()

@@ -23,7 +23,7 @@ Photos Cleanup is free. It has no subscription, no account and no limit on how m
 
 It runs on your Mac. Apple's on-device Vision and Foundation Models do the analysis. The app makes no network calls, and nothing leaves your Mac.
 
-It never deletes on its own. Photos you mark to remove wait in the app until you click Apply Accepted…, which shows what it will delete. Nothing is deleted until you confirm in the macOS dialog. Photos then keeps them in Recently Deleted for 30 days.
+It never deletes on its own. Photos you mark to remove wait in the app until you click Apply to Photos…, which shows what it will delete. Nothing is deleted until you confirm in the macOS dialog. Photos then keeps them in Recently Deleted for 30 days.
 
 PASSES
 
@@ -38,7 +38,7 @@ Videos: your videos, longest first. Clips under 2 seconds are marked to remove.
 
 In Bursts and Similar, the best shot is the one with the highest Vision score, or the best faces when there are faces. Pick another with one click.
 
-You work through a pass in sections and accept each one. Accepted photos wait until you click Apply Accepted…. Undo reverses an accept. What is left in a pass is what you have not accepted, so you can work through a big library over several sittings.
+You work through a pass in sections and accept each one. Accepted photos wait until you click Apply to Photos…. Undo reverses an accept. What is left in a pass is what you have not accepted, so you can work through a big library over several sittings.
 
 SAFE BY DEFAULT
 

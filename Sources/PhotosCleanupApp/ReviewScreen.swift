@@ -69,7 +69,7 @@ struct ReviewScreen: View {
                     InspectorView(model: model, thumbnails: thumbnails) { focused = true }
                         .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
                 }
-                .confirmationDialog("Apply Accepted?", isPresented: $model.confirmingApply) {
+                .confirmationDialog("Apply to Photos?", isPresented: $model.confirmingApply) {
                     Button("Apply") { Task { await model.apply() } }
                         .accessibilityIdentifier("apply-confirm")
                 } message: {
@@ -538,7 +538,7 @@ struct ReviewCommands: Commands {
             Button("Preview") { model?.togglePreview() }.disabled(model == nil)
             Button(model?.deleteInPhotosLabel ?? "Delete in Photos…") { Task { await model?.deleteInPhotos() } }
                 .disabled(model?.canDeleteInPhotos != true)
-            Button(model?.applyButtonLabel ?? "Apply Accepted…") { Task { await model?.askApply() } }
+            Button(model?.applyButtonLabel ?? "Apply to Photos…") { Task { await model?.askApply() } }
                 .disabled(model?.canApply != true)
             Button(ReviewModel.sendBackLabel) { model?.sendBack() }.disabled(model?.canSendBack != true)
                 .accessibilityIdentifier("commit-menu")

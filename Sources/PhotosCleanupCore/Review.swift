@@ -201,7 +201,7 @@ public final class ReviewModel {
             ),
             (
                 .pending, "Apply to Photos",
-                "Photos you accepted. Apply Accepted… deletes the Remove ones after macOS asks, and adds the rest to “\(Passes.keepAlbum)”."
+                "Photos you accepted. Apply to Photos… deletes the Remove ones after macOS asks, and adds the rest to “\(Passes.keepAlbum)”."
             ),
             (.deleted, "In Delete Me Albums", "Photos an earlier version left in a Delete Me album. Delete them here."),
             (
@@ -361,7 +361,7 @@ public final class ReviewModel {
     }
     public var emptyStateIcon: String { view.passKey.flatMap(job) == nil ? "checkmark.circle" : "hourglass" }
     public static let nothingPending =
-        "Nothing here. Accept photos in a pass; they wait here until you click Apply Accepted…."
+        "Nothing here. Accept photos in a pass; they wait here until you click Apply to Photos…."
     public static let emptyState = "Nothing left to review. Photos you kept or deleted before are hidden."
     public static let nothingUnsure = "Nothing is Unsure. Photos you accept as Unsure (?) in a pass wait here."
     public static let completeLabel = "Cleanup complete. Every pass and Unsure are empty."
@@ -389,7 +389,7 @@ public final class ReviewModel {
     public var canDeleteInPhotos: Bool { view == .deleted && !loading && !deleting && !deleted.isEmpty }
     public var inspectorToggleLabel: String { showsInspector ? "Hide Info" : "Show Info" }
     public static let keepAllLabel = "Keep All"
-    public static let focusNote = "Nothing is deleted until you click Apply Accepted…"
+    public static let focusNote = "Nothing is deleted until you click Apply to Photos…"
     public static let safetyNote = "\(focusNote) Deleted photos stay in Recently Deleted for 30 days."
     public static let deleteMeBadge = "✗ Delete Me"
     public static let bestBadge = "★ Best shot"
@@ -1036,9 +1036,9 @@ public final class ReviewModel {
 
     public var canApply: Bool { !pending.isEmpty && !loading && !committing }
     public var applyButtonLabel: String {
-        committing ? "Applying…" : "Apply \(pending.count.formatted()) Accepted…"
+        committing ? "Applying…" : "Apply \(pending.count.formatted()) to Photos…"
     }
-    /// The "Apply Accepted?" dialog is open.
+    /// The "Apply to Photos?" dialog is open.
     public var confirmingApply = false
 
     /// Opens the Apply dialog, once it knows which Remove photos the export lacks.
@@ -1319,7 +1319,7 @@ extension ReviewModel {
         [
             pending.isEmpty
                 ? nil
-                : "\(pending.count.formatted()) accepted, not in Photos yet: Apply Accepted… deletes the Remove ones, after macOS asks, and keeps the rest.",
+                : "\(pending.count.formatted()) accepted, not in Photos yet: Apply to Photos… deletes the Remove ones, after macOS asks, and keeps the rest.",
             deleted.isEmpty
                 ? nil : "\(deleted.count.formatted()) waiting in Delete Me albums: Delete in Photos… deletes them.",
             autoIsCoarse ? Self.sectionsNote : nil,
