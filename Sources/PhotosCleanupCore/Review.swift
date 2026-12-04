@@ -1741,7 +1741,7 @@ public func launch(
     let cleanup = Cleanup(
         library: library, judge: judge, cacheDir: cacheDir, ignoreAlbums: settings.ignoreAlbums,
         keepAlbumPhotos: settings.keepAlbumPhotos, safeAlbums: settings.safeAlbums,
-        verdictsOff: judge.unavailableReason())
+        verdictsOff: judge.unavailableReason(), logDir: dir)
     do { try await cleanup.load() } catch { return .failed("\(error)") }
     let photos = await cleanup.photos
     print("Loaded: \(photos.count) photos, \(memoryLabel())")

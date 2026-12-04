@@ -47,6 +47,8 @@ public actor Cleanup {
     let library: any PhotoLibrary
     let judge: any Judge
     let cacheDir: URL
+    /// Holds `decisionsLog`. Not a cache: macOS may purge Caches, and the log is the only record.
+    let logDir: URL
     let ignoreAlbums: Set<String>
     /// False: photos in the user's own albums can be candidates too.
     let keepAlbumPhotos: Bool
@@ -96,11 +98,13 @@ public actor Cleanup {
 
     public init(
         library: any PhotoLibrary, judge: any Judge, cacheDir: URL, ignoreAlbums: Set<String>,
-        keepAlbumPhotos: Bool = true, safeAlbums: Set<String> = [], verdictsOff: String? = nil
+        keepAlbumPhotos: Bool = true, safeAlbums: Set<String> = [], verdictsOff: String? = nil, logDir: URL? = nil
     ) {
         self.library = library
         self.judge = judge
         self.cacheDir = cacheDir
+        self.logDir = logDir ?? cacheDir
+        if self.logDir != cacheDir { Self.moveDecisionsLog(from: cacheDir, to: self.logDir) }
         self.ignoreAlbums = ignoreAlbums
         self.keepAlbumPhotos = keepAlbumPhotos
         self.safeAlbums = safeAlbums
@@ -478,12 +482,7 @@ public actor Cleanup {
             committed.formUnion(kept)
         }
         generation += 1
-        for kind in Passes.verdictKinds {
-            logDecisions(
-                kind,
-                doomed.filter { delete[$0] == kind }.map { ($0, "delete") }
-                    + kept.filter { keep[$0] == kind }.map { ($0, "keep") })
-        }
+        logDecisions(doomed.map { ($0, delete[$0], "delete") } + kept.map { ($0, keep[$0], "keep") })
         return Applied(deleted: doomed, kept: kept)
     }
 
@@ -503,6 +502,7 @@ public actor Cleanup {
         guard !doomed.isEmpty, try await offload({ try library.delete(uuids: doomed) }) > 0 else { return ([], left) }
         forget(doomed)
         generation += 1
+        logDecisions(doomed.map { ($0, nil, "delete") })
         return (doomed, left)
     }
 
@@ -521,29 +521,51 @@ public actor Cleanup {
         committed.subtract(gone)
     }
 
-    /// One line per committed photo that has a verdict, to measure the model's accuracy.
-    func logDecisions(_ kind: String, _ decided: [(String, String)]) {
+    /// One line per photo deleted or kept, for counts to date. The verdict fields, for the model's
+    /// accuracy, appear only when the photo's pass showed a verdict.
+    func logDecisions(_ decided: [(uuid: String, kind: String?, decision: String)]) {
         let now = ISO8601DateFormatter().string(from: .now)
         appendLines(
             Self.decisionsLog,
-            decided.compactMap { uuid, decision in
-                passVerdict(kind, verdicts[uuid]).map { v in
-                    jsonLine([
-                        "uuid": uuid, "kind": kind, "verdict_kind": v.kind, "verdict_keep": v.keep,
-                        "decision": decision, "ts": now,
-                    ])
+            decided.map { uuid, kind, decision in
+                var row: [String: Any] = ["uuid": uuid, "decision": decision, "ts": now]
+                if let kind {
+                    row["kind"] = kind
+                    if Passes.verdictKinds.contains(kind), let v = passVerdict(kind, verdicts[uuid]) {
+                        row["verdict_kind"] = v.kind
+                        row["verdict_keep"] = v.keep
+                    }
                 }
-            })
+                return jsonLine(row)
+            }, in: logDir)
+    }
+
+    /// Moves a decisions log that older versions wrote in the cache folder, appending it to any log
+    /// already in `dir`. On a failed write the old file stays, to be moved on the next launch.
+    static func moveDecisionsLog(from cache: URL, to dir: URL) {
+        let fm = FileManager.default
+        let old = cache.appendingPathComponent(decisionsLog)
+        let new = dir.appendingPathComponent(decisionsLog)
+        guard let data = fm.contents(atPath: old.path) else { return }
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let h = try? FileHandle(forWritingTo: new) {
+            defer { try? h.close() }
+            guard (try? h.seekToEnd()) != nil, (try? h.write(contentsOf: data)) != nil else { return }
+        } else {
+            guard (try? data.write(to: new)) != nil else { return }
+        }
+        try? fm.removeItem(at: old)
     }
 
     // MARK: Cache files (JSON lines)
 
     /// Returns the byte offset the first line was written at, nil when nothing was written.
     @discardableResult
-    func appendLines(_ name: String, _ lines: [String]) -> Int? {
+    func appendLines(_ name: String, _ lines: [String], in dir: URL? = nil) -> Int? {
         guard !lines.isEmpty else { return nil }
-        try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
-        let url = cacheDir.appendingPathComponent(name)
+        let dir = dir ?? cacheDir
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(name)
         let data = Data((lines.joined(separator: "\n") + "\n").utf8)
         if let h = try? FileHandle(forWritingTo: url) {
             defer { try? h.close() }
