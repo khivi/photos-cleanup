@@ -150,7 +150,7 @@ extension ReviewModel {
         #expect(m.decisions == ["a": .keep, "s": .keep, "b": .keep])
         #expect(m.currentGroup?.photos.map(\.id) == ["b"])
         m.mark(["a"], .delete)  // user: delete
-        for (id, v) in [("a", keepV), ("s", dropV), ("b", dropV)] { await c.recordVerdict(id, v) }
+        for (id, v) in [("a", keepV), ("s", dropV), ("b", dropV)] { await c.recordVerdict(id, .verdict(v)) }
         await m.refresh()
         #expect(m.decisions["a"] == .delete)  // touched stays
         #expect(m.decisions["s"] == .delete)
