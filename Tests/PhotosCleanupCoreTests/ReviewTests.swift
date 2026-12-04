@@ -147,6 +147,23 @@ extension ReviewModel {
         #expect(m.pending == ["b": Pending(pass: "screenshots", keep: true)])
     }
 
+    @Test func screenshotsWaitForTheirVerdictsBeforeTheyAreMarked() async throws {
+        let j = FakeJudge(["a": dropV, "b": keepV])
+        j.gate.close()
+        let (c, _) = try await makeCleanup(shots("a", "b"), judge: j)
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.refreshPassCounts()
+        #expect(m.counts["screenshots"] == .some(nil))
+        await m.select(.pass("screenshots"))
+        #expect(m.photos.isEmpty)
+        j.gate.open()
+        await settle(c)
+        await m.refresh()
+        #expect(m.decisions == ["a": .delete, "b": .keep])
+        await m.refreshPassCounts()
+        #expect(m.counts["screenshots"] == 2)
+    }
+
     @Test func scoreLineExplainsLowQualityAndTheStar() async throws {
         let ps = [Photo(uuid: "a"), Photo(uuid: "b"), Photo(uuid: "ok")]
         let (c, _) = try await makeCleanup(ps, vision: ["a": vr(-0.8), "b": vr(-0.95), "ok": vr(0.3)])
@@ -242,7 +259,8 @@ extension ReviewModel {
 
     @Test func deletedPhotosLeavePendingWhenTheKeepAlbumAddFails() async throws {
         let lib = FakeLibrary(shots("a", "b"))
-        let c = Cleanup(library: AddFails(base: lib), judge: FakeJudge(), cacheDir: tempDir(), ignoreAlbums: [])
+        let c = Cleanup(
+            library: AddFails(base: lib), judge: FakeJudge(), cacheDir: tempDir(), ignoreAlbums: [], verdictsOff: "off")
         try await c.load()
         let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
         await m.select(.pass("screenshots"))
@@ -787,7 +805,8 @@ extension ReviewModel {
 @MainActor
 @Suite struct InspectorTests {
     @Test func showInPhotosNeedsExactlyOneSelected() async throws {
-        let (c, _) = try await makeCleanup([Photo(uuid: "a", screenshot: true), Photo(uuid: "b", screenshot: true)])
+        let (c, _) = try await makeCleanup(
+            [Photo(uuid: "a", screenshot: true), Photo(uuid: "b", screenshot: true)], judge: FakeJudge(off: "off"))
         let m = ReviewModel(cleanup: c, dir: tempDir())
         await m.select(.pass("screenshots"))
         #expect(!m.canShowInPhotos)
@@ -981,7 +1000,8 @@ extension ReviewModel {
             Photo(uuid: "s2", date: at("2026-08-05T12:00:00Z"), screenshot: true),
         ]
         let (c, _) = try await makeCleanup(
-            photos, vision: ["p1": vr(-0.9), "p2": vr(-0.95), "p3": vr(-0.99), "p4": vr(-0.8)])
+            photos, vision: ["p1": vr(-0.9), "p2": vr(-0.95), "p3": vr(-0.99), "p4": vr(-0.8)],
+            judge: FakeJudge(off: "off"))
         let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
         await m.select(.pass("low-quality"))
         #expect(m.sectionChoice == .auto && m.groups.count == 4)
@@ -1024,7 +1044,7 @@ extension ReviewModel {
             }
         }
         for (ps, pick) in [(shots(30, every: 1), "Auto (Quarter)"), (shots(30, every: 3), "Auto (Year)")] {
-            let (c, _) = try await makeCleanup(ps, vision: [:])
+            let (c, _) = try await makeCleanup(ps, vision: [:], judge: FakeJudge(off: "off"))
             let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
             await m.refreshCounts()
             await m.select(.pass("screenshots"))
@@ -1042,7 +1062,7 @@ extension ReviewModel {
                 screenshot: true)
         }
         let few = [Photo(uuid: "v", date: t0, isMovie: true)]
-        let (c, _) = try await makeCleanup(shots + few, vision: [:])
+        let (c, _) = try await makeCleanup(shots + few, vision: [:], judge: FakeJudge(off: "off"))
         let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
         await m.refreshCounts()
         #expect(m.autoPeriods["screenshots"] == .quarter && m.autoPeriods["videos"] == .month)
@@ -1072,7 +1092,7 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
     let photos = [Photo(uuid: "a", date: t0), Photo(uuid: "b", date: t0 + 5), Photo(uuid: "s", screenshot: true)]
     let lib = FakeLibrary(photos, vision: ["a": vr(0.5, [0]), "b": vr(0.5, [0])])
     lib.gate.close()
-    let (c, _) = try await makeCleanup(photos, library: lib)
+    let (c, _) = try await makeCleanup(photos, judge: FakeJudge(off: "off"), library: lib)
     await c.startVision(photos.filter { !$0.screenshot })
     let m = ReviewModel(cleanup: c, dir: tempDir())
     await m.refreshCounts()

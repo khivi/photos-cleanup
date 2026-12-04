@@ -247,6 +247,9 @@ public actor Cleanup {
             startClassifier(photos)
             if result.progress.pending == 0 { result.progress = classify }  // Vision first, then the model
         }
+        if kind == "screenshots" {  // a photo marked before its verdict would read Keep
+            photos = photos.filter { !awaitingVerdict($0) }
+        }
         if kind == "paperwork" {
             // Unjudged photos appear once classified; "picture" means the model's own Vision
             // check said it isn't a utility image after all.
@@ -274,8 +277,13 @@ public actor Cleanup {
         var out: [String: [Photo]?] = [:]
         for (kind, _) in Passes.all {
             guard let found = try? candidates(kind) else { continue }
-            if kind == "screenshots" || Passes.plain.contains(kind) {
+            if Passes.plain.contains(kind) {
                 out[kind] = found
+                continue
+            }
+            if kind == "screenshots" {
+                if verdictsOff == nil { startClassifier(found) }
+                out[kind] = found.contains(where: awaitingVerdict) ? .some(nil) : found
                 continue
             }
             let done = found.allSatisfy { vision.keys.contains($0.uuid) }
@@ -286,9 +294,7 @@ public actor Cleanup {
                 // Verdicts start once Vision is done, so the count comes without opening the pass. As in
                 // `pass`, photos without a verdict (unjudgeable, or verdicts off) don't count.
                 if verdictsOff == nil { startClassifier(narrowed) }
-                let judged =
-                    verdictsOff != nil
-                    || narrowed.allSatisfy { verdicts[$0.uuid] != nil || unjudgeable.contains($0.uuid) }
+                let judged = !narrowed.contains(where: awaitingVerdict)
                 out[kind] =
                     judged ? narrowed.filter { (verdicts[$0.uuid]?.kind ?? "picture") != "picture" } : .some(nil)
             } else if Passes.grouped.contains(kind) {
@@ -410,6 +416,11 @@ public actor Cleanup {
     }
 
     // MARK: Verdicts
+
+    /// No verdict yet, but one may still come: never true with verdicts off.
+    func awaitingVerdict(_ p: Photo) -> Bool {
+        verdictsOff == nil && verdicts[p.uuid] == nil && !unjudgeable.contains(p.uuid)
+    }
 
     /// Queue unjudged photos; one task judges them in order, whichever pass asked.
     func startClassifier(_ photos: [Photo]) {
