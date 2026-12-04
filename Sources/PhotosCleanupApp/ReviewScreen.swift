@@ -637,8 +637,8 @@ struct InspectorView: View {
         if let info = model.inspectorInfo() {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let why = model.why { whySection(why) }
                     image(info.id)
+                    if let why = model.why { whySection(why) }
                     Text(info.date).font(.headline)
                     Text(info.kind).foregroundStyle(.secondary)
                     if let v = info.verdict { Text(v) }
@@ -677,8 +677,8 @@ struct InspectorView: View {
         } else if let why = model.why {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    whySection(why)
                     image(why.id)
+                    whySection(why)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -698,7 +698,16 @@ struct InspectorView: View {
     private func whySection(_ why: ReviewModel.Why) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(ReviewModel.whyTitle).font(.headline)
-            ForEach(why.lines, id: \.self) { Text($0) }
+            ForEach(Array(why.lines.enumerated()), id: \.offset) { _, line in
+                Label {
+                    Text(line.text)
+                } icon: {
+                    Image(systemName: line.keep ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .foregroundStyle(line.keep ? .green : .red)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(line.keep ? "Keep" : "Remove"): \(line.text)")
+            }
         }
         .accessibilityIdentifier("why-this-photo")
     }

@@ -154,7 +154,7 @@ extension ReviewModel {
         await m.select(.pass("low-quality"))
         #expect(m.photos.map(\.id) == ["b", "a"])  // worst first
         m.click("a")
-        #expect(m.inspectorInfo()?.score == "Score -0.80 · Low Quality at -0.75 or below")
+        #expect(m.scoreLine("a") == "Score -0.80 · Low Quality at -0.75 or below")
         m.togglePreview()
         #expect(m.preview?.reason == "Score -0.80 · Low Quality at -0.75 or below")
 
@@ -820,7 +820,7 @@ extension ReviewModel {
         let i = try #require(m.inspectorInfo(locale: Locale(identifier: "en_US"), timeZone: utc))
         #expect(i.date.hasPrefix("January 1, 1970") && i.kind == "Screenshot")
         #expect(i.verdict == nil && i.albums == "In no album")  // the Why section says it
-        #expect(m.why == ReviewModel.Why(id: "a", lines: ["Apple Intelligence suggests removing it: r"]))
+        #expect(m.why == ReviewModel.Why(id: "a", lines: [no("Apple Intelligence suggests removing it: r")]))
         #expect(i.target == "→ Recently Deleted, on Apply" && i.decision == .delete)
 
         m.click("b")  // unjudged: Confirm files it in Keep
@@ -1468,16 +1468,17 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(
             m.why
                 == ReviewModel.Why(
-                    id: "q", lines: ["Highest Vision aesthetics score in the group: 0.80 (next best 0.10)"]))
+                    id: "q", lines: [ok("Highest Vision aesthetics score in the group: 0.80 (next best 0.10)")]))
         m.click("y")
-        #expect(m.why?.lines == ["Highest Vision aesthetics score in the group: 0.90 (next best 0.20)"])
-        #expect(m.inspectorInfo()?.score == nil)  // the Why section says it
-        m.click("x")
-        #expect(m.why == nil && m.inspectorInfo()?.score == m.scoreLine("x") && m.scoreLine("x") != nil)
+        #expect(m.why?.lines == [ok("Highest Vision aesthetics score in the group: 0.90 (next best 0.20)")])
+        #expect(m.inspectorInfo()?.score == m.scoreLine("y") && m.scoreLine("y")?.contains("★ of 3") == true)
+        m.click("x")  // a Remove mark gets its reasons too
+        #expect(m.why?.lines == [no("Vision aesthetics score 0.10 (best in the group 0.90)")])
+        #expect(m.inspectorInfo()?.score == m.scoreLine("x") && m.scoreLine("x") != nil)
         m.pickBest("x")
         #expect(
             m.why?.lines == [
-                "You picked it as the best shot.", "Vision aesthetics score 0.10 (best in the group 0.90)",
+                ok("You picked it as the best shot."), no("Vision aesthetics score 0.10 (best in the group 0.90)"),
             ])
         m.selectAll()
         #expect(m.why == nil)
@@ -1493,9 +1494,15 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
                 == ReviewModel.Why(
                     id: "a",
                     lines: [
-                        "Best face quality in the group: 0.80 (next best 0.30)",
-                        "Vision aesthetics score 0.20 (best in the group 0.60)",
+                        ok("Best face quality in the group: 0.80 (next best 0.30)"),
+                        no("Vision aesthetics score 0.20 (best in the group 0.60)"),
                     ]))
+        m.click("b")
+        #expect(
+            m.why?.lines == [
+                no("Face quality 0.30 (best in the group 0.80)"),
+                ok("Highest Vision aesthetics score in the group: 0.60 (next best 0.20)"),
+            ])
 
         var burst = dated(["e": 0, "f": 1])
         burst[0].edited = true
@@ -1503,9 +1510,52 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         let m2 = ReviewModel(cleanup: c2, dir: tempDir())
         await m2.select(.pass("bursts"))
         #expect(
-            m2.why?.lines == ["You edited it in Photos.", "Vision aesthetics score 0.10 (best in the group 0.90)"])
+            m2.why?.lines == [
+                ok("You edited it in Photos."), no("Vision aesthetics score 0.10 (best in the group 0.90)"),
+            ])
         await m2.select(.pass("similar"))
         #expect(m2.othersLabel == "Other shots from this moment")
+    }
+
+    @Test func whyThisPhotoCountsATieAsBest() async throws {
+        let (c, _) = try await makeCleanup(dated(["a": 0, "b": 1]), vision: ["a": vr(0.5), "b": vr(0.5)])
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("bursts"))
+        for id in ["a", "b"] {
+            m.click(id)
+            #expect(m.why?.lines == [ok("Highest Vision aesthetics score in the group: 0.50 (next best 0.50)")])
+        }
+    }
+
+    @Test func whyThisPhotoGivesTheLowQualityScoreOnce() async throws {
+        let (c, _) = try await makeCleanup([Photo(uuid: "a")], vision: ["a": vr(-0.8)])
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("low-quality"))
+        #expect(m.why == nil)  // nothing selected outside Bursts and Similar
+        m.click("a")
+        #expect(m.why?.lines == [no("Score -0.80 · Low Quality at -0.75 or below")])
+        #expect(m.inspectorInfo()?.score == nil)  // the Why section says it
+
+        var edited = Photo(uuid: "e")
+        edited.edited = true
+        let (c2, _) = try await makeCleanup([edited], vision: ["e": vr(-0.9)])
+        let m2 = ReviewModel(cleanup: c2, dir: tempDir())
+        await m2.select(.pass("low-quality"))
+        m2.click("e")
+        #expect(m2.decision("e") == .keep)
+        #expect(m2.why?.lines == [ok("You edited it in Photos."), no("Score -0.90 · Low Quality at -0.75 or below")])
+    }
+
+    @Test func whyThisPhotoGivesAVideosLength() async throws {
+        let (c, _) = try await makeCleanup([
+            Photo(uuid: "s", isMovie: true, duration: 1.5), Photo(uuid: "l", isMovie: true, duration: 45),
+        ])
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("videos"))
+        m.click("s")
+        #expect(m.why?.lines == [no("1.5 seconds long: clips under 2 seconds are usually accidental.")])
+        m.click("l")
+        #expect(m.why?.lines == [ok("0:45 long: 2 seconds or longer is kept.")])
     }
 
     @Test func whyThisPhotoGivesTheVerdictReasonAndNothingWithoutOne() async throws {
@@ -1515,11 +1565,14 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         await m.select(.pass("screenshots"))
         #expect(m.why == nil)  // nothing selected outside Bursts and Similar
         m.click("k")
-        #expect(m.why?.lines == ["Apple Intelligence suggests keeping it: r"] && m.inspectorInfo()?.verdict == nil)
+        #expect(m.why?.lines == [ok("Apple Intelligence suggests keeping it: r")] && m.inspectorInfo()?.verdict == nil)
         m.click("n")
         #expect(m.why == nil && m.inspectorInfo() != nil)
     }
 }
+
+private func ok(_ text: String) -> ReviewModel.Why.Line { .init(text, keep: true) }
+private func no(_ text: String) -> ReviewModel.Why.Line { .init(text, keep: false) }
 
 /// Deletes like `base`, but every album add fails.
 private struct AddFails: PhotoLibrary {
