@@ -753,11 +753,13 @@ public final class ReviewModel {
             case .unsure: target = nil  // waits in Unsure
             }
         }
-        let explained = why?.id == id  // the Why section already says it
+        // What the Why section already says; Info drops those rows.
+        let said = why.flatMap { $0.id == id ? Set($0.lines.map(\.text)) : nil } ?? []
+        let score = scoreLine(id)
         return Info(
             id: id, date: Self.dateLabel(p.photo, locale: locale, timeZone: timeZone), kind: p.photo.kindLabel,
-            verdict: explained ? nil : p.verdict.map { "\($0.kind): \($0.reason)" },
-            score: explained ? nil : scoreLine(id),
+            verdict: said.isEmpty ? p.verdict.map { "\($0.kind): \($0.reason)" } : nil,
+            score: score.flatMap { said.contains($0) ? nil : $0 },
             albums: p.photo.albums.isEmpty
                 ? "In no album"
                 : "In \(p.photo.albums.count == 1 ? "album" : "albums"): \(p.photo.albums.sorted().joined(separator: ", "))",
@@ -801,32 +803,51 @@ public final class ReviewModel {
     /// The Info panel's "Why this photo?": what the app measured, never a signal it doesn't compute.
     public struct Why: Sendable, Equatable {
         public let id: String
-        public let lines: [String]
+        public let lines: [Line]
+
+        /// `keep`: a reason the photo is kept (✓); false, a reason it is marked Remove (✗).
+        public struct Line: Sendable, Equatable {
+            public let text: String
+            public let keep: Bool
+            public init(_ text: String, keep: Bool) {
+                self.text = text
+                self.keep = keep
+            }
+        }
     }
 
-    /// The selected photo's reasons, if it is a group's ★ or has a verdict; with nothing selected in
-    /// Bursts or Similar, the current group's ★.
+    /// The selected photo's reasons; with nothing selected in Bursts or Similar, the current group's ★.
+    /// Bursts and Similar compare it with its group, Screenshots and Paperwork give the verdict,
+    /// Low Quality the score. Nil in Videos, which measure nothing to show.
     public var why: Why? {
         let id = selected.count == 1 ? anchor : selected.isEmpty && isGrouped ? currentStar : nil
         guard inPass, let id, let p = photos.first(where: { $0.id == id }) else { return nil }
         if let v = p.verdict {
             return Why(
                 id: id,
-                lines: ["Apple Intelligence suggests \(v.keep ? "keeping" : "removing") it: \(v.reason)"])
+                lines: [
+                    .init(
+                        "Apple Intelligence suggests \(v.keep ? "keeping" : "removing") it: \(v.reason)", keep: v.keep)
+                ])
         }
-        guard isBest(id), let g = groups.first(where: { $0.photos.contains { $0.id == id } }) else { return nil }
+        if view.passKey == "low-quality" {
+            return scoreLine(id).map { Why(id: id, lines: [.init($0, keep: false)]) }
+        }
+        guard isGrouped, let g = groups.first(where: { $0.photos.contains { $0.id == id } }) else { return nil }
         let others = g.photos.filter { $0.id != id }
         let fmt = { (x: Double) in x.formatted(.number.precision(.fractionLength(2))) }
-        func compare(_ best: String, _ plain: String, _ x: Double?, _ of: [String: Double]) -> String? {
+        func compare(_ best: String, _ plain: String, _ x: Double?, _ of: [String: Double]) -> Why.Line? {
             guard let x else { return nil }
-            guard let top = others.compactMap({ of[$0.id] }).max() else { return "\(plain) \(fmt(x))" }
+            guard let top = others.compactMap({ of[$0.id] }).max() else {
+                return .init("\(plain) \(fmt(x))", keep: true)
+            }
             return x >= top
-                ? "\(best) in the group: \(fmt(x)) (next best \(fmt(top)))"
-                : "\(plain) \(fmt(x)) (best in the group \(fmt(top)))"
+                ? .init("\(best) in the group: \(fmt(x)) (next best \(fmt(top)))", keep: true)
+                : .init("\(plain) \(fmt(x)) (best in the group \(fmt(top)))", keep: false)
         }
         let lines = [
-            starred[g.best] == id && id != g.best ? "You picked it as the best shot." : nil,
-            p.photo.edited ? "You edited it in Photos." : nil,
+            starred[g.best] == id && id != g.best ? .init("You picked it as the best shot.", keep: true) : nil,
+            p.photo.edited ? .init("You edited it in Photos.", keep: true) : nil,
             compare("Best face quality", "Face quality", faces[id], faces),
             compare("Highest Vision aesthetics score", "Vision aesthetics score", scores[id], scores),
         ].compactMap { $0 }

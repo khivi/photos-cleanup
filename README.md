@@ -8,7 +8,7 @@ Open it, and Overview shows how many photos each pass has to review. Click Start
 
 - **Built for big libraries.** One key accepts a whole section. Work through 30,000 photos over several sittings: the app saves your place.
 - **Asked once.** A photo you keep is never suggested again. Run it after each import, and it shows only the new photos.
-- **Says why.** "Why this photo?" lists what the app measured: its Vision score, face quality, your edits. Can't decide? Mark it Unsure and come back later.
+- **Says why.** "Why this photo?" checks off what the app measured for a kept photo and crosses out what got it marked Remove: its Vision score, face quality, your edits, the AI verdict. Can't decide? Mark it Unsure and come back later.
 - **Never deletes on its own.** Nothing changes in Photos until you click Apply to Photos… and confirm. Photos keeps deleted photos for 30 days.
 - **Private.** Everything runs on your Mac, with no network calls. Apple's on-device Vision and Apple Intelligence do the analysis.
 - **Free and open source.** No subscription, no account, no daily delete limit.
@@ -53,7 +53,7 @@ Every pass is in sections: a group in Bursts and Similar, a month, quarter or ye
 Settings (⌘,), Sections, sets the period: Auto (the default) picks the finest one that keeps a pass to 25 sections or fewer. A menu above a pass's section sets that pass's period until you quit.
 The change applies at once.
 A pass shows one section at a time. Bursts and Similar show the best shot (★ Best shot) large, with the other shots below it. The other passes show the section's photos as a grid.
-Select the ★, or select nothing, and the Info panel's "Why this photo?" lists what the app measured: its Vision score against the group's, its face quality where faces counted, an edit, or your pick.
+Select a photo, or select nothing for the ★, and the Info panel's "Why this photo?" lists what the app measured: its Vision score against the group's, its face quality where faces counted, an edit, or your pick. A ✓ is a reason to keep it, a ✗ a reason it is marked Remove.
 In Bursts and Similar, hover a photo and click its ☆ (or right-click it and pick Pick as Best; shortcut: 1–9). That photo becomes the group's ★ and is kept; the rest are marked Remove. Nothing is accepted until you press Return or click the group's Accept.
 What's left in a pass is what you haven't accepted, so you can work through a big one over several sittings.
 

@@ -698,7 +698,16 @@ struct InspectorView: View {
     private func whySection(_ why: ReviewModel.Why) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(ReviewModel.whyTitle).font(.headline)
-            ForEach(why.lines, id: \.self) { Text($0) }
+            ForEach(Array(why.lines.enumerated()), id: \.offset) { _, line in
+                Label {
+                    Text(line.text)
+                } icon: {
+                    Image(systemName: line.keep ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .foregroundStyle(line.keep ? .green : .red)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(line.keep ? "Keep" : "Remove"): \(line.text)")
+            }
         }
         .accessibilityIdentifier("why-this-photo")
     }
