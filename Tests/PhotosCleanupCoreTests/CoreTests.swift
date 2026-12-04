@@ -275,6 +275,37 @@ private func atHours(_ hours: KeyValuePairs<String, Double>) -> [Photo] {
     #expect(await off.counts()["paperwork"] == 0)  // no verdicts on this Mac: the pass shows none
 }
 
+@Test func refusedPhotosAreCachedAndFailedOnesRetriedAfterRestart() async throws {
+    let photos = [Photo(uuid: "r"), Photo(uuid: "f")]
+    let vision: [String: VisionResult?] = ["r": vr(0.5, utility: true, [0]), "f": vr(0.5, utility: true, [0.1])]
+    let dir = tempDir()
+    let first = FakeJudge(refuse: ["r"])
+    let (c, _) = try await makeCleanup(photos, vision: vision, judge: first, cacheDir: dir)
+    _ = await c.counts()
+    await settle(c)
+    #expect(Set(first.judged.withLock { $0 }) == ["r", "f"])
+
+    let again = FakeJudge()
+    let (restarted, _) = try await makeCleanup(photos, vision: vision, judge: again, cacheDir: dir)
+    _ = await restarted.counts()
+    await settle(restarted)
+    #expect(again.judged.withLock { $0 } == ["f"])  // "r" stays refused; "f" may pass this time
+    #expect(await restarted.counts()["paperwork"] == 0)
+}
+
+#if canImport(FoundationModels, _version: 2.0)
+    import FoundationModels
+
+    @Test func onlyARefusalIsUnjudgeable() throws {
+        guard #available(macOS 27.0, *) else { return }
+        let ctx = LanguageModelSession.GenerationError.Context(debugDescription: "")
+        #expect(Model.judged(LanguageModelSession.GenerationError.guardrailViolation(ctx)) == .unjudgeable)
+        #expect(Model.judged(LanguageModelSession.GenerationError.rateLimited(ctx)) == .failed)
+        #expect(Model.judged(LanguageModelSession.GenerationError.assetsUnavailable(ctx)) == .failed)
+        #expect(Model.judged(CancellationError()) == .failed)
+    }
+#endif
+
 // MARK: Background jobs
 
 @Test func visionJobAnalysesCachesAndReportsProgress() async throws {

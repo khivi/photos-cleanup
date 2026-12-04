@@ -107,23 +107,26 @@ final class FakeLibrary: PhotoLibrary {
     }
 }
 
-/// A judge with fixed answers; nil means "couldn't judge".
+/// A judge with fixed answers; `refuse` is refused, anything else unanswered fails.
 final class FakeJudge: Judge {
     let answers: [String: Verdict]
+    let refuse: Set<String>
     let off: String?
     let judged = Mutex<[String]>([])
     let gate = Gate()
 
-    init(_ answers: [String: Verdict] = [:], off: String? = nil) {
+    init(_ answers: [String: Verdict] = [:], refuse: Set<String> = [], off: String? = nil) {
         self.answers = answers
+        self.refuse = refuse
         self.off = off
     }
 
     func unavailableReason() -> String? { off }
-    func judge(_ photo: Photo) async -> Verdict? {
+    func judge(_ photo: Photo) async -> Judged {
         gate.wait()
         judged.withLock { $0.append(photo.uuid) }
-        return answers[photo.uuid]
+        if refuse.contains(photo.uuid) { return .unjudgeable }
+        return answers[photo.uuid].map(Judged.verdict) ?? .failed
     }
 }
 

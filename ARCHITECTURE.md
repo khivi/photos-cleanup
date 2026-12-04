@@ -107,7 +107,7 @@ sequenceDiagram
 
 1. **Launch.** The app asks for Photos access. `Cleanup.load()` reads the photo list once.
 2. **Vision analysis.** A background job sends all still photos to `PhotoKitLibrary.vision` in batches of 20. Results go to a disk cache. Bursts, Similar, Low Quality and Paperwork read this cache.
-3. **Verdicts.** When you open Screenshots or Paperwork, the classifier queues the photos with no verdict. It renders each as a 1024 px image and asks Foundation Models. Verdicts go to a disk cache. A photo the model cannot judge is not queued again until the next launch.
+3. **Verdicts.** When you open Screenshots or Paperwork, the classifier queues the photos with no verdict. It renders each as a 1024 px image and asks Foundation Models. Verdicts go to a disk cache. A photo the model refuses is cached and never queued again. Any other failure is retried at the next launch.
 4. **Thumbnails and preview.** The views ask `PHCachingImageManager` directly. Nothing is written to disk. The preview shows the local copy first. If the full photo is only in iCloud, Photos downloads it.
 5. **Accept, then Apply.** A section's Accept moves the section's Keep and Remove photos to Apply to Photos, and its Unsure photos to Unsure (`ReviewModel.unsure`, saved in `unsure`; also held). Apply to Photos is `ReviewModel.pending`, saved in `pending`, and held out of every pass by `Cleanup.hold`. Nothing is written to Photos, so ⌘Z restores the app's state alone. Apply to Photos… shows what it deletes per pass, and how many of those the export lacks. `Cleanup.apply` then deletes every Remove photo in one `PhotoLibrary.delete`, behind one macOS confirmation. If you cancel, nothing changes and everything stays pending. Otherwise it adds the Keeps to "Photos Cleanup - Keep" and logs each photo it deleted or kept in `decisions.jsonl`. Apply is not undoable; Photos keeps deleted photos in Recently Deleted for 30 days. Accepting in Unsure sends each photo on with the pass it came from. A pending photo saved under `all`, from the removed All view, still applies.
 
@@ -120,7 +120,7 @@ The app is sandboxed, so its files live in `~/Library/Containers/com.khivi.photo
 | File | Contents | Reset when |
 | --- | --- | --- |
 | `vision-38db2b8a.jsonl` | Feature print, `isUtility`, score and face quality per photo. A row without a face quality is analysed again when its photo is in a Bursts or Similar group | You change `Cleanup.visionCache` |
-| `verdicts-66bf2472.jsonl` | Foundation Models verdict per photo | You change `Cleanup.verdictCache` |
+| `verdicts-66bf2472.jsonl` | Foundation Models verdict per photo, and the photos it refused | You change `Cleanup.verdictCache` |
 
 The cache names are fixed constants in `Cleanup.swift`. Earlier versions derived the hashes from helper sources, and the constants keep those values so old caches still load.
 The app does not detect a change in the Vision requests or the verdict prompt.
