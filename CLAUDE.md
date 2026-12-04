@@ -41,3 +41,5 @@ Album names don't come from pass titles: every pass keeps into `Passes.keepAlbum
 scripts/app.sh run     # build, sign ad hoc, open; log in .build/photos-cleanup-app.log
 swift test             # Core tests
 ```
+
+Before writing or reviewing Swift, run `/swift-expert`: it reads `references/latest-apis.md`, the map of current versus deprecated APIs.

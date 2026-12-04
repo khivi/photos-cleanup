@@ -47,6 +47,8 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply keeps "Apply" (it deletes and files Keeps). Decided 2026-12-02: the tab of accepted photos is "Apply to Photos"; its button reads "Apply to Photos…", the same name, with no count; the dialog gives the count. Decided 2026-12-03: "Apply N Accepted…" was tried and dropped, because it didn't match the tab, and the count on the button read as the open pass's.
 
+- [ ] **Toolbar drawn twice on an empty tab.** On macOS 27, every toolbar button showed twice for seconds on an empty tab, already before `5d70536` regrouped the toolbar. Not the cause: adding or removing items, the Info panel's animation, `ContentUnavailableView`. Worked around 2026-12-04 by showing no toolbar buttons on an empty tab. Find the cause if it shows up on a tab with photos.
+
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
 
 ## photos-import

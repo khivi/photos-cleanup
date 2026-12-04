@@ -1,6 +1,7 @@
 ---
 name: run-app
-description: Build and open the Photos Cleanup app from this checkout, the demo by default or the real Photos library with `photos`, and run the sandbox check by driving it. TRIGGER when the user asks to run, start, open or restart the app, or for a sandbox check.
+description: "Build and open the Photos Cleanup app, the demo by default or the real Photos library with `photos`, and run the sandbox check by driving it. TRIGGER when the user asks to run, start, open or restart the app, or for a sandbox check."
+allowed-tools: Bash, Read, mcp__cmux-cua
 ---
 
 # run-app

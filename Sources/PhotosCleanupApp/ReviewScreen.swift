@@ -156,25 +156,27 @@ struct ReviewScreen: View {
                     .accessibilityIdentifier("aspect-toggle")
             }
         }
-        ToolbarItem(placement: .navigation) {
-            Button("Undo", systemImage: "arrow.uturn.backward") { model.undoManager.undo() }
-                .disabled(!model.canUndo)
-                .help(model.undoHelp)
-                .accessibilityIdentifier("undo")
+        if !model.showsEmptyState {
+            ToolbarItem(placement: .navigation) {
+                Button("Undo", systemImage: "arrow.uturn.backward") { model.undoManager.undo() }
+                    .disabled(!model.canUndo)
+                    .help(model.undoHelp)
+                    .accessibilityIdentifier("undo")
+            }
+            ToolbarItem(placement: .navigation) {
+                Button(model.inspectorToggleLabel, systemImage: "info.circle") { model.showsInspector.toggle() }
+                    .help("\(model.inspectorToggleLabel): the selected photo's details and why it is here (⌘I)")
+                    .accessibilityIdentifier("inspector-toggle")
+            }
         }
-        ToolbarItem(placement: .navigation) {
-            Button(model.inspectorToggleLabel, systemImage: "info.circle") { model.showsInspector.toggle() }
-                .help("\(model.inspectorToggleLabel): the selected photo's details and why it is here (⌘I)")
-                .accessibilityIdentifier("inspector-toggle")
-        }
-        if model.view == .pending {
+        if model.showsApply {
             ToolbarItemGroup {
                 Button(ReviewModel.cancelAllLabel, systemImage: "xmark.circle") { model.askCancelAll() }
                     .labelStyle(.titleAndIcon)
                     .disabled(!model.canCancelAll)
                     .help(ReviewModel.cancelAllHelp)
                     .accessibilityIdentifier("cancel-all")
-                if model.showsApply { applyButton }
+                applyButton
             }
         }
     }

@@ -1,6 +1,7 @@
 ---
 name: swift-expert
 description: Use when writing or reviewing Swift in this repo (the Swift package in Sources/). Consult references/latest-apis.md FIRST so you emit current APIs, not deprecated ones the training corpus is full of.
+allowed-tools: Read
 ---
 
 # swift-expert
@@ -19,12 +20,11 @@ That is the whole job. Everything below is a fact, not a preference.
 
 ## Scope for this repo
 
-Swift here is the whole backend: the Swift package in `Sources/` (PhotoKit, Vision and
-Foundation Models in `PhotosCleanupCore`, the SwiftUI app in `PhotosCleanupApp`).
-The native SwiftUI + PhotoKit rewrite is not being pursued (see `TODO.md`); the
-SwiftUI and PhotoKit rows stay in the reference in case that changes. Nothing
-here is generic app-building advice.
+All code is Swift: the package in `Sources/`. `PhotosCleanupCore` holds PhotoKit, Vision
+and Foundation Models; `PhotosCleanupApp` is the native SwiftUI app; `photos-import` is
+the command-line wrapper. Every row in the reference applies. Nothing here is generic
+app-building advice.
 
 Deliberately NOT carried (per the "encode facts, not taste" rule): "prefer
-native over bridging" style rules, Liquid Glass adoption guidance. The Swift
-here is headless and ships no chrome that needs glass.
+native over bridging" style rules, Liquid Glass adoption guidance. The app takes
+the system's default glass and adds none of its own.
