@@ -69,15 +69,15 @@ When every pass and Unsure are empty, the app says "Cleanup complete".
 | Return | Same as Accept: accept the section and go to the next |
 | 1–9 | In Bursts and Similar: pick photo N of the group as best (★); the rest are marked Remove |
 | K | Mark Keep |
-| ⌫ or double-click | Switch between Keep and Remove. In Bursts and Similar, double-click picks the best shot |
+| ⌫ or double-click | Switch between Keep and Remove. In Bursts and Similar, double-click picks the best shot. In Apply to Photos, ⌫ sends the selection back to review |
 | ? | Mark unsure: it moves to Unsure when its section is accepted |
 | Space, Esc | Show or close the large preview (videos play) |
 | ⌘I | Show the Info panel: date, albums, and why the photo was picked |
 | ⌘R | Show the photo in Photos |
 | ⌘Z / ⇧⌘Z | Same as the toolbar Undo button / redo |
-| ⌥⌘D | Show only photos marked delete |
 | ⌘+ / ⌘− | Larger / smaller thumbnails |
 | ⌥↓ / ⌥↑ | Next / previous section |
+| ⌘0–⌘8 | Go to a tab: ⌘0 Overview, ⌘1–⌘6 the passes, ⌘7 Unsure, ⌘8 Apply to Photos |
 
 With VoiceOver on, each photo reads its kind, date and mark.
 

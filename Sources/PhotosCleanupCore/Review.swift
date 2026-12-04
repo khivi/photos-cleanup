@@ -216,6 +216,15 @@ public final class ReviewModel {
             ),
         ]
 
+    /// The View menu's tabs: every tab except Export and Import, which have their own File items.
+    public static let menuTabs = tabs.filter { ![.export, .importFolders].contains($0.view) }
+
+    /// The digit of the ⌘ shortcut that opens `view` from the View menu, if it has one.
+    public static func menuKey(_ view: ReviewView) -> Character? {
+        guard let i = menuTabs.firstIndex(where: { $0.view == view }), i <= 8 else { return nil }
+        return Character(String(i))
+    }
+
     // MARK: Sidebar
 
     /// Each sidebar row's SF Symbol; Photos' own where it has the same row.
@@ -592,15 +601,26 @@ public final class ReviewModel {
         if grouping { undoName = name ?? "" }
     }
 
-    /// ⌫: toggles the selection between Keep and Remove, or on the Import screen removes the selected
-    /// folder from the list (never from disk).
+    /// ⌫: toggles the selection between Keep and Remove, in Apply to Photos sends it back, and on the
+    /// Import screen removes the selected folder from the list (never from disk).
     public var deleteKeyLabel: String {
-        view == .importFolders ? "Remove from List" : toggled == .keep ? Decision.keep.label : Decision.delete.label
+        switch view {
+        case .importFolders: "Remove from List"
+        case .pending: Self.sendBackLabel
+        default: toggled == .keep ? Decision.keep.label : Decision.delete.label
+        }
     }
-    public var canDeleteKey: Bool { view == .importFolders ? importFolder != nil && importBusy == nil : canMark }
+    public var canDeleteKey: Bool {
+        switch view {
+        case .importFolders: importFolder != nil && importBusy == nil
+        case .pending: canSendBack
+        default: canMark
+        }
+    }
     public func deleteKey() {
         guard canDeleteKey else { return }
         if view == .importFolders, let url = importFolder { return removeImportFolder(url) }
+        if view == .pending { return sendBack() }
         markSelection(toggled)
     }
     /// What ⌫ marks: Keep when every selected photo is already Remove.

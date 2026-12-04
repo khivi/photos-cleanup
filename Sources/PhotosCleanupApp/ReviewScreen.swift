@@ -538,7 +538,7 @@ struct ReviewCommands: Commands {
                 .keyboardShortcut("k", modifiers: [])
                 .accessibilityIdentifier("mark-keep")
                 .disabled(model?.canKeepKey != true)
-            // ⌫ also removes an Import folder from its list: this menu item owns the key everywhere.
+            // ⌫ also sends back from Apply to Photos and removes an Import folder: this menu item owns the key everywhere.
             Button(model?.deleteKeyLabel ?? Decision.delete.label) { model?.deleteKey() }
                 .keyboardShortcut(.delete, modifiers: [])
                 .accessibilityIdentifier("mark-delete")
@@ -554,13 +554,11 @@ struct ReviewCommands: Commands {
             // No shortcut here: the grid's own Space handler toggles the preview, and a bare-Space key equivalent would also catch Space in dialogs.
             Button(model?.inspectorToggleLabel ?? "Show Info") { model?.showsInspector.toggle() }
                 .keyboardShortcut("i").disabled(model == nil)
-            Button("Preview") { model?.togglePreview() }.disabled(model == nil)
+            Button("Preview (Space)") { model?.togglePreview() }.disabled(model == nil)
             Button(model?.deleteInPhotosLabel ?? "Delete in Photos…") { Task { await model?.deleteInPhotos() } }
                 .disabled(model?.canDeleteInPhotos != true)
             Button(model?.applyButtonLabel ?? "Apply to Photos…") { Task { await model?.askApply() } }
                 .disabled(model?.canApply != true)
-            Button(ReviewModel.sendBackLabel) { model?.sendBack() }.disabled(model?.canSendBack != true)
-                .accessibilityIdentifier("commit-menu")
             if canShowInPhotos {
                 Button(ReviewModel.showInPhotosLabel) { Task { await model?.showInPhotos(run: runAppleScript) } }
                     .keyboardShortcut("r").disabled(model?.canShowInPhotos != true)
@@ -582,8 +580,9 @@ struct ReviewCommands: Commands {
                 .keyboardShortcut(.upArrow, modifiers: .option)
                 .disabled(model?.canMoveSection != true)
             Divider()
-            ForEach(ReviewModel.tabs.filter { ![.export, .importFolders].contains($0.view) }, id: \.title) { tab in
+            ForEach(ReviewModel.menuTabs, id: \.title) { tab in
                 Button(tab.title) { if let model { Task { await model.select(tab.view) } } }
+                    .optionalShortcut(ReviewModel.menuKey(tab.view))
                     .disabled(model == nil)
             }
         }
@@ -710,5 +709,11 @@ struct InspectorView: View {
             }
         }
         .accessibilityIdentifier("why-this-photo")
+    }
+}
+
+extension View {
+    @ViewBuilder fileprivate func optionalShortcut(_ key: Character?) -> some View {
+        if let key { keyboardShortcut(KeyEquivalent(key)) } else { self }
     }
 }

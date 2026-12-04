@@ -45,6 +45,19 @@ extension ReviewModel {
         #expect(m4.decisions == ["t": .keep])
     }
 
+    @Test func viewMenuTabsGetCommandDigits() {
+        #expect(
+            ReviewModel.menuTabs.map(\.title) == [
+                ReviewModel.overviewTitle, "Screenshots", "Paperwork", "Bursts", "Similar", "Low Quality", "Videos",
+                ReviewModel.unsureTitle, "Apply to Photos", "In Delete Me Albums",
+            ])
+        #expect(ReviewModel.menuKey(.overview) == "0")
+        #expect(ReviewModel.menuKey(.pass("screenshots")) == "1")
+        #expect(ReviewModel.menuKey(.unsure) == "7")
+        #expect(ReviewModel.menuKey(.pending) == "8")
+        for view in [ReviewView.deleted, .export, .importFolders] { #expect(ReviewModel.menuKey(view) == nil) }
+    }
+
     @Test func shortVideosStartDeleteAndLongOnesKeep() async throws {
         let short = Photo(uuid: "s", isMovie: true, duration: Passes.accidentalVideoMax - 0.5)
         let edge = Photo(uuid: "e", isMovie: true, duration: Passes.accidentalVideoMax)
@@ -1272,7 +1285,8 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         again.sendBack()
         #expect(again.pending.count == g.photos.count - 1 && loadPending(dir: dir).count == g.photos.count - 1)
         again.selectAll()
-        again.sendBack()  // a burst needs two shots to come back as a group
+        #expect(again.deleteKeyLabel == ReviewModel.sendBackLabel && again.canDeleteKey)
+        again.deleteKey()  // ⌫ sends back; a burst needs two shots to come back as a group
         #expect(again.pending.isEmpty)
         await again.select(.pass("bursts"))
         #expect(Set(again.photos.map(\.id)).isSuperset(of: g.photos.map(\.id)))  // back to review
