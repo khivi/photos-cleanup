@@ -637,8 +637,8 @@ struct InspectorView: View {
         if let info = model.inspectorInfo() {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let why = model.why { whySection(why) }
                     image(info.id)
+                    if let why = model.why { whySection(why) }
                     Text(info.date).font(.headline)
                     Text(info.kind).foregroundStyle(.secondary)
                     if let v = info.verdict { Text(v) }
@@ -677,8 +677,8 @@ struct InspectorView: View {
         } else if let why = model.why {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    whySection(why)
                     image(why.id)
+                    whySection(why)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
