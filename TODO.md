@@ -14,15 +14,13 @@ See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Not pursuing:
 
-- **Edited copies.** Photos keeps edits inside the same photo; Photos' own Duplicates album finds exported copies saved back.
-- **HEIC savings estimate.** Photos and iCloud already store new photos as HEIC.
 - **Threshold settings.** The constants in `Passes` are set by eye on the real library; add a setting only when a pass's picks are wrong in practice. Similar shares Bursts' `similarMaxDistance` (0.45): split it only when Similar shows groups that aren't repeats.
-- **Dry run.** Nothing changes until Apply is confirmed.
-- **Date range.** The Keep album hides reviewed photos, so a rerun shows only new ones.
-- **Side-by-side compare in a group.** ←/→ in the preview flips between frames.
-- **Anything sorted by size, or "you can recover N GB".** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key.
-- **Show Only Remove.** Removed 2026-12-02: switching the grid to its empty state crashed 0.12.1 in AppKit's constraint update. Each section header counts its Keeps and Removes instead.
+- **GB figures, or a sort by file size.** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key. Decided 2026-12-03: no size proxy either. The Videos pass already sorts longest first; a Long videos pass would put each video in two passes, and pixel size isn't file size because codec and bitrate vary.
 - **Apply to Photos in the Apply dialog, not a tab.** The tab is a grid: select accepted photos and Send back to review before anything is deleted. A dialog can't hold that.
+- **Quick Wins queue and confidence labels.** Decided 2026-12-03: no pass has a reliable "how sure" signal. Verdicts are yes/no, so Screenshots and Paperwork would all get one label. A cross-pass queue would rebuild the Review screen.
+- **Places ("from one trip").** Decided 2026-12-03: place names need reverse geocoding, a network call; the app promises none (README, SECURITY.md) and has no network entitlement.
+- **Recent photos ("Added this week").** Decided 2026-12-03: the Overview already counts what is left in each pass, and Keeps leave the passes for the Keep album, so after one full cleanup those counts are the new photos. PhotoKit has no public date-added.
+- **Eyes open.** Decided 2026-12-03: until a ★ with closed eyes shows up on the real library. Vision gives eye landmarks, not openness, so it needs a threshold set by eye, a new request, a cache change and a rescan. It would rank the ★, not only explain it.
 - **Streaks, widgets, reminders, swiping, video compression, Live Photo → still.** Phone retention features; compression and conversion re-import through PhotoKit and lose metadata.
 
 ## Packaging and CI
@@ -41,24 +39,13 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 ## Mac App Store
 
-0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313), submitted the same day, was Ready for Distribution by 2026-12-01. 0.12.1, the first build the `store` job uploaded, was submitted on 2026-12-02. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
+0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313), submitted the same day, was Ready for Distribution by 2026-12-01. 0.12.1, the first build the `store` job uploaded, was submitted on 2026-12-02 and released on 2026-12-03. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
 
-- [ ] Check the store install of 0.12.1 once Apple approves it: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
+- [ ] Check the store install of 0.12.1: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
 
 ## UX
 
-Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply keeps "Apply" (it deletes and files Keeps); Decided 2026-12-02: the tab of accepted photos is "Apply to Photos"; its button reads "Apply to Photos…", the same name, with no count; the dialog gives the count. Decided 2026-12-03: "Apply N Accepted…" was tried and dropped, because it didn't match the tab, and the count on the button read as the open pass's.
-
-- [ ] **Check #34 in the app** before it leaves draft: Apply to Photos… in the toolbar, Skip beside Accept, "Still working" in an empty pass, a double-click switching Keep and Remove.
-- [ ] **Import screenshot**, when a page needs one: from a sample folder with a neutral path (the demo's is under `.build/`).
-
-Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
-
-- [ ] **Quick Wins / Review Needed:** one queue of obvious removals across passes (junk screenshots, burst extras), then the harder ones. Needs a confidence signal: verdicts are yes/no today, Vision scores and burst distance are the only gradients.
-- [ ] **Confidence labels:** "Recommended Remove" vs "Needs Review" on a section, from the same signal as Quick Wins.
-- [ ] **Short sessions:** a queue of ~30 photos with an estimated time, instead of a whole pass. A daily queue is fine; streaks and reminders stay out (see Not pursuing).
-- [ ] **Recent photos:** "Added this week: 249 photos, 18 screenshots, 6 blurry". PhotoKit has no public date-added, so this needs creation date or a seen-before list the app keeps.
-- [ ] **Insights:** name a section by its story ("17 near-identical photos from one trip", "24 screenshots of directions or receipts") with Foundation Models.
+Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply keeps "Apply" (it deletes and files Keeps). Decided 2026-12-02: the tab of accepted photos is "Apply to Photos"; its button reads "Apply to Photos…", the same name, with no count; the dialog gives the count. Decided 2026-12-03: "Apply N Accepted…" was tried and dropped, because it didn't match the tab, and the count on the button read as the open pass's.
 
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
 
