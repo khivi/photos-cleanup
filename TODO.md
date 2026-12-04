@@ -23,6 +23,8 @@ Not pursuing:
 - **Anything sorted by size, or "you can recover N GB".** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key.
 - **Show Only Remove.** Removed 2026-12-02: switching the grid to its empty state crashed 0.12.1 in AppKit's constraint update. Each section header counts its Keeps and Removes instead.
 - **Apply to Photos in the Apply dialog, not a tab.** The tab is a grid: select accepted photos and Send back to review before anything is deleted. A dialog can't hold that.
+- **Quick Wins queue and confidence labels.** Decided 2026-12-03: no pass has a reliable "how sure" signal. Verdicts are yes/no, so Screenshots and Paperwork would all get one label. A cross-pass queue would rebuild the Review screen.
+- **Short sessions (a ~30-photo queue).** Decided 2026-12-03: you can stop after any section and Apply. Accepted photos are saved across a quit; marks that are not accepted are not, so quitting with marks asks first (#37).
 - **Streaks, widgets, reminders, swiping, video compression, Live Photo → still.** Phone retention features; compression and conversion re-import through PhotoKit and lose metadata.
 
 ## Packaging and CI
@@ -54,9 +56,6 @@ Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores 
 
 Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
 
-- [ ] **Quick Wins / Review Needed:** one queue of obvious removals across passes (junk screenshots, burst extras), then the harder ones. Needs a confidence signal: verdicts are yes/no today, Vision scores and burst distance are the only gradients.
-- [ ] **Confidence labels:** "Recommended Remove" vs "Needs Review" on a section, from the same signal as Quick Wins.
-- [ ] **Short sessions:** a queue of ~30 photos with an estimated time, instead of a whole pass. A daily queue is fine; streaks and reminders stay out (see Not pursuing).
 - [ ] **Recent photos:** "Added this week: 249 photos, 18 screenshots, 6 blurry". PhotoKit has no public date-added, so this needs creation date or a seen-before list the app keeps.
 - [ ] **Insights:** name a section by its story ("17 near-identical photos from one trip", "24 screenshots of directions or receipts") with Foundation Models.
 
