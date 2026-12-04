@@ -818,7 +818,7 @@ public final class ReviewModel {
 
     /// The selected photo's reasons; with nothing selected in Bursts or Similar, the current group's ★.
     /// Bursts and Similar compare it with its group, Screenshots and Paperwork give the verdict,
-    /// Low Quality the score. Nil in Videos, which measure nothing to show.
+    /// Low Quality the score and an edit. Nil in Videos, which measure nothing to show.
     public var why: Why? {
         let id = selected.count == 1 ? anchor : selected.isEmpty && isGrouped ? currentStar : nil
         guard inPass, let id, let p = photos.first(where: { $0.id == id }) else { return nil }
@@ -830,8 +830,10 @@ public final class ReviewModel {
                         "Apple Intelligence suggests \(v.keep ? "keeping" : "removing") it: \(v.reason)", keep: v.keep)
                 ])
         }
+        let edited = p.photo.edited ? Why.Line("You edited it in Photos.", keep: true) : nil
         if view.passKey == "low-quality" {
-            return scoreLine(id).map { Why(id: id, lines: [.init($0, keep: false)]) }
+            let lines = [edited, scoreLine(id).map { Why.Line($0, keep: false) }].compactMap { $0 }
+            return lines.isEmpty ? nil : Why(id: id, lines: lines)
         }
         guard isGrouped, let g = groups.first(where: { $0.photos.contains { $0.id == id } }) else { return nil }
         let others = g.photos.filter { $0.id != id }
@@ -847,7 +849,7 @@ public final class ReviewModel {
         }
         let lines = [
             starred[g.best] == id && id != g.best ? .init("You picked it as the best shot.", keep: true) : nil,
-            p.photo.edited ? .init("You edited it in Photos.", keep: true) : nil,
+            edited,
             compare("Best face quality", "Face quality", faces[id], faces),
             compare("Highest Vision aesthetics score", "Vision aesthetics score", scores[id], scores),
         ].compactMap { $0 }

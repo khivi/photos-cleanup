@@ -1535,6 +1535,15 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         m.click("a")
         #expect(m.why?.lines == [no("Score -0.80 · Low Quality at -0.75 or below")])
         #expect(m.inspectorInfo()?.score == nil)  // the Why section says it
+
+        var edited = Photo(uuid: "e")
+        edited.edited = true
+        let (c2, _) = try await makeCleanup([edited], vision: ["e": vr(-0.9)])
+        let m2 = ReviewModel(cleanup: c2, dir: tempDir())
+        await m2.select(.pass("low-quality"))
+        m2.click("e")
+        #expect(m2.decision("e") == .keep)
+        #expect(m2.why?.lines == [ok("You edited it in Photos."), no("Score -0.90 · Low Quality at -0.75 or below")])
     }
 
     @Test func whyThisPhotoGivesTheVerdictReasonAndNothingWithoutOne() async throws {
