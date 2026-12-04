@@ -113,8 +113,8 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     #expect(fm.fileExists(atPath: root.appending(path: "2024/notes.txt").path))  // not a photo: stays
     #expect(!fm.fileExists(atPath: root.appending(path: "backup").path))  // emptied, dropped
 
-    // A rerun after importing: Not in Photos/ moves to Already in Photos/. A Delete Me photo counts as removed from the
-    // library: its files (and copies) go to Removed/, not back to Not in Photos/.
+    // A rerun after importing: Not in Photos/ moves to Already in Photos/. A photo in an old Delete Me album is still in
+    // the library: its files stay in Already in Photos/.
     let later = FakeLibrary([
         Photo(uuid: "A", date: taken, albums: ["All - Delete Me"]),
         Photo(uuid: "B", date: taken + 3600),
@@ -123,9 +123,8 @@ private func jpeg(_ url: URL, _ w: Int, _ h: Int, taken: String?, gray: CGFloat 
     let again = try await Importer(library: later).scan(root)
     let to = Dictionary(uniqueKeysWithValues: again.moves.map { ($0.from, $0.to) })
     #expect(to["Not in Photos/2024/IMG_2.jpg"] == "Already in Photos/2024/IMG_2.jpg")
-    #expect(to["Already in Photos/2024/IMG_1.jpg"] == "Removed/2024/IMG_1.jpg")
-    #expect(to["Already in Photos/backup/IMG_1.jpg"] == "Removed/backup/IMG_1.jpg")
-    #expect((again.fromDone, again.toRemoved) == (0, 2))
+    #expect(to["Already in Photos/2024/IMG_1.jpg"] == nil && to["Already in Photos/backup/IMG_1.jpg"] == nil)
+    #expect((again.fromDone, again.toRemoved) == (0, 0))
 }
 
 @MainActor @Test func importIsOffOnceEverythingIsInPhotos() async throws {

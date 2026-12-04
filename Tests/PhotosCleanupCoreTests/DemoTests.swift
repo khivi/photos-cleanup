@@ -33,11 +33,11 @@ private let fixtures = URL(filePath: #filePath).deletingLastPathComponent().dele
     #expect(try lib.add(album: "Keepers", uuids: ["demo-photo-1"]) == 0)
 }
 
-@Test func demoImportIndexSkipsDeleteMePhotos() throws {
+@Test func demoImportIndexIncludesDeleteMePhotos() throws {
     let lib = try DemoLibrary(directory: fixtures)
     _ = try lib.add(album: "Low Quality - Delete Me", uuids: ["demo-burst-a2"])  // left by an older version
     let ids = Set(try lib.importIndex().map(\.id))
-    #expect(!ids.contains("demo-burst-a2"))
+    #expect(ids.contains("demo-burst-a2"))
     #expect(!ids.contains("demo-photo-8"))  // no capture date
     let shot = try #require(try lib.importIndex().first { $0.id == "demo-burst-a1" })
     #expect((shot.width, shot.height) == (640, 480))

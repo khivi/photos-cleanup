@@ -77,10 +77,10 @@ let utc = TimeZone(identifier: "UTC")!
     #expect(lib.exported.withLock { $0 }.isEmpty)
 }
 
-@MainActor @Test func exportSidebarLabelsAndDeleteWarning() async throws {
+@MainActor @Test func exportSidebarLabels() async throws {
     let photos = [
-        Photo(uuid: "a", date: t0, albums: ["All - Delete Me"]),
-        Photo(uuid: "b", date: t0, albums: ["All - Delete Me"]),
+        Photo(uuid: "a", date: t0),
+        Photo(uuid: "b", date: t0),
         Photo(uuid: "c", date: t0),
     ]
     let (cleanup, lib) = try await makeCleanup(photos)
@@ -96,15 +96,10 @@ let utc = TimeZone(identifier: "UTC")!
     #expect(model.exportLastLabel() == "Never exported")
     #expect(model.canExport)
 
-    await model.select(.deleted)
-    #expect(model.banner?.hasSuffix("2 of them aren’t in your export: run Export first to keep a copy.") == true)
-
     await ex.run()
     await model.pollExport()  // what the screen's poll does
     await model.select(.export)
     #expect(model.exportCountsLabel == "3 in export · 0 to copy")
-    await model.select(.deleted)
-    #expect(model.banner?.contains("export") == false)
 }
 
 @MainActor @Test func chosenExportDestinationIsSavedAndReplaced() async throws {

@@ -49,13 +49,13 @@ extension ReviewModel {
         #expect(
             ReviewModel.menuTabs.map(\.title) == [
                 ReviewModel.overviewTitle, "Screenshots", "Paperwork", "Bursts", "Similar", "Low Quality", "Videos",
-                ReviewModel.unsureTitle, "Apply to Photos", "In Delete Me Albums",
+                ReviewModel.unsureTitle, "Apply to Photos",
             ])
         #expect(ReviewModel.menuKey(.overview) == "0")
         #expect(ReviewModel.menuKey(.pass("screenshots")) == "1")
         #expect(ReviewModel.menuKey(.unsure) == "7")
         #expect(ReviewModel.menuKey(.pending) == "8")
-        for view in [ReviewView.deleted, .export, .importFolders] { #expect(ReviewModel.menuKey(view) == nil) }
+        for view in [ReviewView.export, .importFolders] { #expect(ReviewModel.menuKey(view) == nil) }
     }
 
     @Test func shortVideosStartDeleteAndLongOnesKeep() async throws {
@@ -249,7 +249,6 @@ extension ReviewModel {
         #expect(lib.deletes.withLock { $0 } == [["a"]])
         #expect(adds.map(\.album) == [Passes.keepAlbum] && Set(adds[0].uuids) == ["b", "c"])
         #expect(m.photos.isEmpty && m.decisions.isEmpty)
-        #expect(m.deleted.isEmpty)
         #expect(
             m.status
                 == "Deleted 1 photo. Photos keeps them in Recently Deleted for 30 days. Kept 2 photos in “Photos Cleanup - Keep”."
@@ -267,7 +266,7 @@ extension ReviewModel {
         #expect(m.status == nil && m.pending.keys.sorted() == ["a"])
         await m.apply()
         #expect(m.status == "\(LibraryError.accessDenied)")
-        #expect(m.pending.keys.sorted() == ["a"] && m.deleted.isEmpty)  // kept for the next Apply
+        #expect(m.pending.keys.sorted() == ["a"])  // kept for the next Apply
     }
 
     @Test func deletedPhotosLeavePendingWhenTheKeepAlbumAddFails() async throws {
@@ -307,18 +306,17 @@ extension ReviewModel {
         #expect(
             ReviewModel.tabs.map(\.title) == [
                 "Overview", "Screenshots", "Paperwork", "Bursts", "Similar", "Low Quality", "Videos", "Unsure",
-                "Apply to Photos", "In Delete Me Albums", "Export", "Import",
+                "Apply to Photos", "Export", "Import",
             ])
         #expect(m.sidebar.map(\.title) == ["Cleanup", "Review"])
         await m.refreshCounts()
         #expect(badge(m, .unsure) == 0)  // an inbox: 0 shows
-        #expect(badge(m, .deleted) == nil)
         await m.select(.pass("screenshots"))
         #expect(m.summary == "2 photos · keeping 1 · removing 1")
         #expect(m.banner == nil && !m.showsEmptyState)
         await m.confirmEverySection()
         await m.apply()
-        #expect(badge(m, .deleted) == nil && m.showsEmptyState)
+        #expect(m.showsEmptyState)
         #expect(m.banner == m.status && m.status?.hasPrefix("Deleted 1 photo.") == true)
         #expect("\(LibraryError.accessDenied)".hasPrefix("Photos access not granted"))
     }
@@ -412,7 +410,7 @@ extension ReviewModel {
         let m = ReviewModel(cleanup: c, dir: tempDir())
         await m.select(.pass("screenshots"))
         #expect(m.canConfirm)
-        await m.select(.deleted)
+        await m.select(.export)
         #expect(!m.canConfirm)
     }
 
@@ -464,7 +462,7 @@ extension ReviewModel {
         await m.select(.pass("screenshots"))
         m.selectAll()
         #expect(m.selected == Set(m.displayed.map(\.id)))
-        await m.select(.deleted)
+        await m.select(.export)
         #expect(m.selected.isEmpty)
     }
 
@@ -507,82 +505,6 @@ extension ReviewModel {
         m.mark([ids[2]], .delete)
         await m.select(.pending)  // another list: nothing to undo
         #expect(!m.undoManager.canUndo)
-    }
-
-    private func waiting() -> [Photo] {
-        [
-            Photo(uuid: "s", screenshot: true, albums: ["Screenshots - Delete Me"]),
-            Photo(uuid: "u", albums: ["Paperwork - Delete Me"]),
-            Photo(uuid: "k", albums: ["Screenshots - Keep"]),
-            Photo(uuid: "n", screenshot: true),
-        ]
-    }
-
-    @Test func deleteInPhotosDeletesOnlyDeleteMePhotos() async throws {
-        let (c, lib) = try await makeCleanup(waiting(), judge: FakeJudge(off: "off"))
-        let m = ReviewModel(cleanup: c, dir: tempDir())
-        await m.select(.deleted)
-        #expect(m.canDeleteInPhotos && m.sidebar[1].items.map(\.view) == [.pending, .deleted])
-        await m.deleteInPhotos()
-        #expect(lib.deletes.withLock { $0 }.flatMap { $0 }.sorted() == ["s", "u"])
-        #expect(m.deleted.isEmpty && m.displayed.isEmpty && !m.canDeleteInPhotos)
-        #expect(m.summary == "0 in Delete Me albums")
-        #expect(m.status?.hasPrefix("Deleted 2 photos.") == true && m.error == nil)
-        await m.refreshCounts()
-        #expect(m.deleted.isEmpty && m.sidebar[1].items.map(\.view) == [.pending])  // the old albums are empty
-        #expect(await c.photos.map(\.uuid).sorted() == ["k", "n"])
-    }
-
-    @Test func deleteInPhotosSkipsPhotosMovedOutOfDeleteMe() async throws {
-        let (c, lib) = try await makeCleanup(waiting(), judge: FakeJudge(off: "off"))
-        lib.leftWaiting.withLock { $0 = ["u"] }
-        let m = ReviewModel(cleanup: c, dir: tempDir())
-        await m.select(.deleted)
-        await m.deleteInPhotos()
-        #expect(lib.deletes.withLock { $0 } == [["s"]])
-        #expect(m.deleted.isEmpty && m.status?.hasSuffix(" 1 photo left Delete Me in Photos; not deleted.") == true)
-        await m.refreshCounts()
-        #expect(m.deleted.isEmpty)
-        #expect(await c.photos.map(\.uuid).sorted() == ["k", "n", "u"])
-    }
-
-    @Test func cancelledDeleteDeletesNothing() async throws {
-        let (c, lib) = try await makeCleanup(waiting(), judge: FakeJudge(off: "off"))
-        lib.cancelsDelete.withLock { $0 = true }
-        let m = ReviewModel(cleanup: c, dir: tempDir())
-        await m.select(.deleted)
-        await m.deleteInPhotos()
-        #expect(Set(m.deleted.map(\.id)) == ["s", "u"] && m.canDeleteInPhotos)
-        #expect(m.status == nil && m.error == nil)
-        #expect(lib.deletes.withLock { $0 }.isEmpty)
-    }
-
-    @Test func deleteInPhotosDisabledWhenEmpty() async throws {
-        let (c, lib) = try await makeCleanup([Photo(uuid: "n", screenshot: true)], judge: FakeJudge(off: "off"))
-        let m = ReviewModel(cleanup: c, dir: tempDir())
-        await m.select(.deleted)
-        #expect(!m.canDeleteInPhotos)
-        await m.deleteInPhotos()
-        #expect(lib.deletes.withLock { $0 }.isEmpty)
-    }
-
-    @Test func deletedListSurvivesRestart() async throws {
-        let lib = [
-            Photo(uuid: "s", screenshot: true, albums: ["Screenshots - Delete Me"]),
-            Photo(uuid: "u", albums: ["Paperwork - Delete Me"]),
-            Photo(uuid: "k", albums: ["Screenshots - Keep"]),
-            Photo(uuid: "r", albums: ["Low Quality - Review Me", Passes.keepAlbum]),
-            Photo(uuid: "n", screenshot: true),
-        ]
-        let (c, _) = try await makeCleanup(lib, judge: FakeJudge(off: "off"))
-        let m = ReviewModel(cleanup: c, dir: tempDir())
-        await m.refreshCounts()
-        #expect(badge(m, .deleted) == 2)
-        await m.select(.deleted)
-        #expect(Set(m.displayed.map(\.id)) == ["s", "u"])
-        #expect(m.deletedAlbum == ["s": "Screenshots - Delete Me", "u": "Paperwork - Delete Me"])
-        #expect(m.banner?.contains("“Paperwork - Delete Me” (1), “Screenshots - Delete Me” (1)") == true)
-        #expect(m.summary == "2 in Delete Me albums" && m.deleteInPhotosLabel == "Delete 2 in Photos…" && !m.showsApply)
     }
 }
 
@@ -867,7 +789,7 @@ extension ReviewModel {
     @Test func accessibilityLabelReadsKindDateAndMark() async throws {
         let photos = [
             Photo(uuid: "a", date: Date(timeIntervalSince1970: 0), screenshot: true),
-            Photo(uuid: "v", isMovie: true, duration: 5), Photo(uuid: "d", albums: ["All - Delete Me"]),
+            Photo(uuid: "v", isMovie: true, duration: 5),
         ]
         let (c, _) = try await makeCleanup(photos, verdicts: ["a": dropV], judge: FakeJudge(off: "off"))
         let m = ReviewModel(cleanup: c, dir: tempDir())
@@ -881,10 +803,6 @@ extension ReviewModel {
             label("a").hasPrefix("Screenshot, January 1, 1970") && label("a").hasSuffix(", marked Remove, promo: r"))
         await m.select(.pass("videos"))
         #expect(label("v") == "Video, 0:05, Unknown date, marked Keep")
-        await m.refreshCounts()
-        await m.select(.deleted)  // left in an old Delete Me album
-        let d = try #require(m.deleted.first)
-        #expect(m.accessibilityLabel(PassPhoto(photo: d), locale: en, timeZone: utc).hasSuffix(", in Delete Me"))
     }
 
     @Test func pendingFromAllStillApplies() async throws {
@@ -920,7 +838,7 @@ extension ReviewModel {
         #expect(m.anchor == firsts[2])
         m.moveSection(by: -1)
         #expect(m.anchor == firsts[1])
-        await m.select(.deleted)
+        await m.select(.export)
         #expect(!m.canMoveSection)
     }
 
@@ -1274,7 +1192,7 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(!m.applyOffersExport)
         #expect(Set(lib.deletes.withLock { $0 }.flatMap { $0 }) == Set(ids.dropFirst()))
         #expect(sent(lib) == [Passes.keepAlbum: [ids[0]]])
-        #expect(m.pending.isEmpty && !m.undoManager.canUndo && m.deleted.isEmpty)
+        #expect(m.pending.isEmpty && !m.undoManager.canUndo)
         #expect(
             m.status
                 == "Deleted 1 photo. Photos keeps them in Recently Deleted for 30 days. Kept 1 photo in “Photos Cleanup - Keep”."
@@ -1616,7 +1534,6 @@ private struct AddFails: PhotoLibrary {
     func vision(_ uuids: [String]) -> [String: VisionResult?] { base.vision(uuids) }
     func add(album: String, uuids: [String]) throws -> Int { throw LibraryError.failed("album refused") }
     func delete(uuids: [String]) throws -> Int { try base.delete(uuids: uuids) }
-    func waitingMembers() throws -> Set<String> { try base.waitingMembers() }
     func exportable() throws -> [ExportItem] { try base.exportable() }
     func exportName(_ uuid: String) -> String? { base.exportName(uuid) }
     func export(_ uuid: String, stem: String, to dest: URL) async throws {
