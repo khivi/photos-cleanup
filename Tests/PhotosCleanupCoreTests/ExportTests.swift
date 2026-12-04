@@ -121,6 +121,22 @@ let utc = TimeZone(identifier: "UTC")!
     #expect(m.entries.keys.sorted() == ["c"])
 }
 
+@Test func manifestKeepsOnlyStemsOfTheExportsShape() {
+    let rows = [
+        "a/b", "2024/05/x/y", "foo/05/x", "2024/5/x", "2024/05/..", "2024/05/IMG", "undated/IMG", "undated/x/y",
+    ]
+    let m = ExportManifest(tsv: rows.enumerated().map { "\($0)\t1\t\($1)\n" }.joined())
+    #expect(m.entries.values.map(\.stem).sorted() == ["2024/05/IMG", "undated/IMG"])
+}
+
+@Test func fileNamesCannotBreakTheManifest() {
+    var m = ExportManifest()
+    let stem = m.stem(for: "a", dir: "2024/05", name: "a\tb\nc\rd")
+    #expect(stem == "2024/05/a_b_c_d")
+    m.record(id: "a", modified: 1, stem: stem)
+    #expect(ExportManifest(tsv: m.tsv).entries["a"]?.stem == stem)
+}
+
 @Test func fileNamesStayOneComponent() {
     var m = ExportManifest()
     for (id, name) in [("x", "../../escape"), ("y", "a/b"), ("z", "..")] {
@@ -180,6 +196,22 @@ let utc = TimeZone(identifier: "UTC")!
     await ex.run()
     #expect(try FileManager.default.contentsOfDirectory(atPath: elsewhere.path).isEmpty)
     #expect(await ex.status.failed["2024/01/a"] == "a folder on its path is a symbolic link")
+}
+
+@Test func exporterRefusesAManifestStemInASymlinkedFolder() async throws {
+    let root = tempDir()
+    let dest = root.appending(path: "dest")
+    let victim = root.appending(path: "victim")
+    try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: victim, withIntermediateDirectories: true)
+    try FileManager.default.createSymbolicLink(at: dest.appending(path: "2023"), withDestinationURL: victim)
+    try Data("a\t12345\t2023/01/keep\n".utf8).write(to: dest.appending(path: Exporter.manifestName))
+    let lib = FakeLibrary([Photo(uuid: "a", date: t0)])
+
+    let ex = Exporter(library: lib, destination: dest, timeZone: utc)
+    await ex.run()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: victim.path).isEmpty)
+    #expect(await ex.status.failed["2023/01/keep"] == "a folder on its path is a symbolic link")
 }
 
 @Test func stemsNeverShareAFileWithAnotherPhotosEdit() {

@@ -28,6 +28,7 @@ public struct ExportManifest {
     public mutating func stem(for id: String, dir: String, name: String) -> String {
         if let s = entries[id]?.stem { return s }
         var name = name.replacing("/", with: "_").replacing(":", with: "_")
+            .replacing("\t", with: "_").replacing("\n", with: "_").replacing("\r", with: "_")
         if ["", ".", ".."].contains(name) { name = id }
         var s = "\(dir)/\(name)"
         var n = 1
@@ -39,9 +40,17 @@ public struct ExportManifest {
         return s
     }
 
-    /// Empty, absolute and `..` stems all have an empty, `.` or `..` component.
+    /// The shape `Exporter.month` and `stem(for:dir:name:)` make: `YYYY/MM/name`, or `undated/name`
+    /// for a photo with no date. Anything else could reach outside the export folder.
     static func isContained(_ stem: Substring) -> Bool {
-        !stem.split(separator: "/", omittingEmptySubsequences: false).contains { ["", ".", ".."].contains($0) }
+        let parts = stem.split(separator: "/", omittingEmptySubsequences: false)
+        guard let name = parts.last, !["", ".", ".."].contains(name) else { return false }
+        func digits(_ s: Substring, _ n: Int) -> Bool { s.count == n && s.allSatisfy { $0.isASCII && $0.isNumber } }
+        switch parts.count {
+        case 2: return parts[0] == "undated"
+        case 3: return digits(parts[0], 4) && digits(parts[1], 2)
+        default: return false
+        }
     }
 
     public mutating func record(id: String, modified: Double, stem: String) {
@@ -258,7 +267,7 @@ public actor Exporter {
                     let dir = month(item.date)
                     if scanned.insert(dir).inserted { reserveFiles(in: dir, at: dest) }
                     let stem = manifest.stem(for: item.uuid, dir: dir, name: name)
-                    if Self.throughLink(dir, in: dest) {
+                    if Self.throughLink((stem as NSString).deletingLastPathComponent, in: dest) {
                         failed[stem] = "a folder on its path is a symbolic link"
                         done += 1
                         continue

@@ -28,10 +28,12 @@ final class DecisionStore {
     init?(dir: URL) {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var db: OpaquePointer?
-        guard sqlite3_open(dir.appendingPathComponent(Self.file).path, &db) == SQLITE_OK, let db else {
+        let path = dir.appendingPathComponent(Self.file).path
+        guard sqlite3_open(path, &db) == SQLITE_OK, let db else {
             sqlite3_close(db)
             return nil
         }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
         self.db = db
         guard
             exec(

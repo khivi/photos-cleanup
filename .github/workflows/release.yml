@@ -223,6 +223,7 @@ jobs:
   # the whole workflow skips, since the release now exists.
   store:
     needs: [version, release]
+    if: github.ref == 'refs/heads/master'
     environment: release
     runs-on: xcode-27
     steps:

@@ -468,6 +468,8 @@ private func decisionRows(_ dir: URL) -> Set<String> {
             at: day.addingTimeInterval(60)))
     #expect(store.counts() == DecisionStore.Counts(kept: 0, removed: 2, since: day))
     #expect(DecisionStore(dir: dir)?.rows().map(\.decision) == ["delete", "delete"])  // on disk
+    let mode = try FileManager.default.attributesOfItem(atPath: dir.appendingPathComponent(DecisionStore.file).path)
+    #expect(mode[.posixPermissions] as? Int == 0o600)
 }
 
 @Test func applyWorksWithoutADecisionsFile() async throws {
