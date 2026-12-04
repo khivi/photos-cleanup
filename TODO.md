@@ -14,17 +14,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Not pursuing:
 
-- **Edited copies.** Photos keeps edits inside the same photo; Photos' own Duplicates album finds exported copies saved back.
-- **HEIC savings estimate.** Photos and iCloud already store new photos as HEIC.
 - **Threshold settings.** The constants in `Passes` are set by eye on the real library; add a setting only when a pass's picks are wrong in practice. Similar shares Bursts' `similarMaxDistance` (0.45): split it only when Similar shows groups that aren't repeats.
-- **Dry run.** Nothing changes until Apply is confirmed.
-- **Date range.** The Keep album hides reviewed photos, so a rerun shows only new ones.
-- **Side-by-side compare in a group.** ←/→ in the preview flips between frames.
 - **Anything sorted by size, or "you can recover N GB".** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key.
 - **Apply to Photos in the Apply dialog, not a tab.** The tab is a grid: select accepted photos and Send back to review before anything is deleted. A dialog can't hold that.
 - **Quick Wins queue and confidence labels.** Decided 2026-12-03: no pass has a reliable "how sure" signal. Verdicts are yes/no, so Screenshots and Paperwork would all get one label. A cross-pass queue would rebuild the Review screen.
-- **Short sessions (a ~30-photo queue).** Decided 2026-12-03: you can stop after any section and Apply. Accepted photos are saved across a quit; marks that are not accepted are not, so quitting with marks asks first (#37).
-- **Progress stats (photos removed and kept to date).** Decided 2026-12-03: motivation only, like streaks. Totals would also undercount: logs before the release after 0.12.1 held only photos with a verdict.
 - **Places ("from one trip").** Decided 2026-12-03: place names need reverse geocoding, a network call; the app promises none (README, SECURITY.md) and has no network entitlement.
 - **Recent photos ("Added this week").** Decided 2026-12-03: the Overview already counts what is left in each pass, and Keeps leave the passes for the Keep album, so after one full cleanup those counts are the new photos. PhotoKit has no public date-added.
 - **Eyes open.** Decided 2026-12-03: until a ★ with closed eyes shows up on the real library. Vision gives eye landmarks, not openness, so it needs a threshold set by eye, a new request, a cache change and a rescan. It would rank the ★, not only explain it.
