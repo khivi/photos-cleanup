@@ -166,6 +166,21 @@ public actor Exporter {
         return out
     }
 
+    /// A new photo never takes the name of a file already in `dir`, the user's or a past export's.
+    func reserveFiles(in dir: String, at dest: URL) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dest.appending(path: dir).path)) ?? []
+        for name in names { manifest.reserve("\(dir)/\((name as NSString).deletingPathExtension)") }
+    }
+
+    /// Whether `rel` is, or sits under, a symbolic link: a write through one would leave the export folder.
+    static func throughLink(_ rel: String, in dest: URL) -> Bool {
+        var url = dest
+        return rel.split(separator: "/").contains { c in
+            url.append(path: String(c))
+            return (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
+        }
+    }
+
     func isHeld(_ id: String, in files: Set<String>) -> Bool {
         manifest.entries[id].map { files.contains($0.stem.lowercased()) } ?? false
     }
@@ -230,6 +245,7 @@ public actor Exporter {
         let todo = items.filter { !isCurrent($0) }
         (done, total) = (0, todo.count)
         let lib = library
+        var scanned: Set<String> = []
         await withTaskGroup(of: (ExportItem, String, String?).self) { group in
             var queue = todo[...]
             var inFlight = 0
@@ -239,7 +255,14 @@ public actor Exporter {
                         done += 1
                         continue
                     }
-                    let stem = manifest.stem(for: item.uuid, dir: month(item.date), name: name)
+                    let dir = month(item.date)
+                    if scanned.insert(dir).inserted { reserveFiles(in: dir, at: dest) }
+                    let stem = manifest.stem(for: item.uuid, dir: dir, name: name)
+                    if Self.throughLink(dir, in: dest) {
+                        failed[stem] = "a folder on its path is a symbolic link"
+                        done += 1
+                        continue
+                    }
                     current = stem
                     inFlight += 1
                     group.addTask {

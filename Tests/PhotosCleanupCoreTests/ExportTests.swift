@@ -148,6 +148,40 @@ let utc = TimeZone(identifier: "UTC")!
     #expect(try Data(contentsOf: dest.appending(path: "2024/01/a.jpg")) == Data("a".utf8))
 }
 
+@Test func exporterNeverReplacesAFileItDidNotWrite() async throws {
+    let dest = tempDir()
+    let mine = dest.appending(path: "2024/01/IMG_0001.jpg")
+    try FileManager.default.createDirectory(at: mine.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("mine".utf8).write(to: mine)
+    let lib = FakeLibrary([Photo(uuid: "a", date: t0)])
+    lib.names.withLock { $0 = ["a": "IMG_0001"] }
+
+    let ex = Exporter(library: lib, destination: dest, timeZone: utc)
+    await ex.run()
+    #expect(try Data(contentsOf: mine) == Data("mine".utf8))
+    #expect(try Data(contentsOf: dest.appending(path: "2024/01/IMG_0001 (1).jpg")) == Data("a".utf8))
+
+    lib.modified.withLock { $0 = ["a": 9] }  // an edit in Photos re-exports into its own file
+    await ex.run()
+    #expect(try Data(contentsOf: mine) == Data("mine".utf8))
+    #expect(!FileManager.default.fileExists(atPath: dest.appending(path: "2024/01/IMG_0001 (2).jpg").path))
+}
+
+@Test func exporterRefusesAMonthFolderThatIsASymlink() async throws {
+    let root = tempDir()
+    let dest = root.appending(path: "dest")
+    let elsewhere = root.appending(path: "elsewhere")
+    try FileManager.default.createDirectory(at: dest.appending(path: "2024"), withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    try FileManager.default.createSymbolicLink(at: dest.appending(path: "2024/01"), withDestinationURL: elsewhere)
+    let lib = FakeLibrary([Photo(uuid: "a", date: t0)])
+
+    let ex = Exporter(library: lib, destination: dest, timeZone: utc)
+    await ex.run()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: elsewhere.path).isEmpty)
+    #expect(await ex.status.failed["2024/01/a"] == "a folder on its path is a symbolic link")
+}
+
 @Test func stemsNeverShareAFileWithAnotherPhotosEdit() {
     var m = ExportManifest()
     #expect(m.stem(for: "a", dir: "2024/01", name: "IMG_0001") == "2024/01/IMG_0001")
