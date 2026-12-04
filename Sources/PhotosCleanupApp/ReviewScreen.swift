@@ -602,11 +602,11 @@ struct ReviewCommands: Commands {
     }
 }
 
-let inspectorKey = "showsInspector"
-/// The Info panel is open or closed per view; a view never set falls back to the old app-wide setting.
-func inspectorKey(_ v: ReviewView) -> String { "\(inspectorKey).\(v.sidebarID)" }
+/// The Info panel is open or closed per view; a view never set starts open if it shows photos.
+func inspectorKey(_ v: ReviewView) -> String { "showsInspector.\(v.sidebarID)" }
 func savedInspector(_ v: ReviewView) -> Bool {
-    UserDefaults.standard.object(forKey: inspectorKey(v)) as? Bool ?? UserDefaults.standard.bool(forKey: inspectorKey)
+    UserDefaults.standard.object(forKey: inspectorKey(v)) as? Bool
+        ?? ![.export, .importFolders, .overview].contains(v)
 }
 let zoomKey = "gridZoom"
 let aspectFitKey = "gridAspectFit"
