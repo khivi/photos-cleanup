@@ -201,11 +201,7 @@ struct PhotoCell: View {
                 if !compact, let d = photo.photo.durationLabel { pill(Text(d).font(.caption2.monospacedDigit())) }
             }
             .overlay(alignment: .bottomLeading) {
-                if compact {
-                    EmptyView()
-                } else if case .decision = mark, let v = photo.verdict {
-                    pill(Text(v.kind).font(.caption2))
-                } else if let t = photo.photo.kindTag {
+                if !compact, let t = photo.photo.kindTag {
                     pill(Text(t).font(.caption2))
                 }
             }
