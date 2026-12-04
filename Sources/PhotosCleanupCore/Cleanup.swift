@@ -244,7 +244,7 @@ public actor Cleanup {
             return result
         }
         if Passes.verdictKinds.contains(kind) {
-            startClassifier(photos)
+            startClassifier(photos, first: kind == "paperwork")
             if result.progress.pending == 0 { result.progress = classify }  // Vision first, then the model
         }
         if kind == "screenshots" {  // a photo marked before its verdict would read Keep
@@ -293,7 +293,7 @@ public actor Cleanup {
             } else if kind == "paperwork" {
                 // Verdicts start once Vision is done, so the count comes without opening the pass. As in
                 // `pass`, photos without a verdict (unjudgeable, or verdicts off) don't count.
-                if verdictsOff == nil { startClassifier(narrowed) }
+                if verdictsOff == nil { startClassifier(narrowed, first: true) }
                 let judged = !narrowed.contains(where: awaitingVerdict)
                 out[kind] =
                     judged ? narrowed.filter { (verdicts[$0.uuid]?.kind ?? "picture") != "picture" } : .some(nil)
@@ -422,8 +422,9 @@ public actor Cleanup {
         verdictsOff == nil && verdicts[p.uuid] == nil && !unjudgeable.contains(p.uuid)
     }
 
-    /// Queue unjudged photos; one task judges them in order, whichever pass asked.
-    func startClassifier(_ photos: [Photo]) {
+    /// Queue unjudged photos; one task judges them in order, whichever pass asked. `first` puts them
+    /// ahead of photos already waiting, so Paperwork isn't stuck behind every screenshot.
+    func startClassifier(_ photos: [Photo], first: Bool = false) {
         if let verdictsOff {
             classify = JobProgress(error: verdictsOff)
             return
@@ -433,7 +434,7 @@ public actor Cleanup {
         }
         guard !todo.isEmpty else { return }
         let total = todo.count + (inflight.isEmpty ? 0 : classify.total)
-        verdictQueue += todo
+        if first { verdictQueue.insert(contentsOf: todo, at: 0) } else { verdictQueue += todo }
         inflight.formUnion(todo.map(\.uuid))
         classify = JobProgress(pending: inflight.count, total: total, verdicts: true)
         if !classifierRunning {
