@@ -189,5 +189,5 @@ public struct DemoJudge: Judge {
     public init(library: DemoLibrary) { self.library = library }
 
     public func unavailableReason() -> String? { nil }
-    public func judge(_ photo: Photo) async -> Verdict? { library.verdict(photo.uuid) }
+    public func judge(_ photo: Photo) async -> Judged { library.verdict(photo.uuid).map(Judged.verdict) ?? .failed }
 }

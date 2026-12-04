@@ -12,12 +12,20 @@ import Vision
 // are often keepsakes the model calls "expired".
 let deletableKinds: Set<String> = ["receipt", "ticket", "tracking", "promo", "screenshot", "meme"]
 
+/// A judge's answer for one photo.
+public enum Judged: Sendable, Equatable {
+    case verdict(Verdict)
+    /// The model refused this photo: never asked again.
+    case unjudgeable
+    /// Couldn't judge (no local image, a transient model error): retried after a restart.
+    case failed
+}
+
 /// Keep/delete verdicts for photos.
 public protocol Judge: Sendable {
     /// Why verdicts can't run on this Mac, or nil. Checked once at startup.
     func unavailableReason() -> String?
-    /// nil: couldn't judge (no local image, a model error); retried after a restart.
-    func judge(_ photo: Photo) async -> Verdict?
+    func judge(_ photo: Photo) async -> Judged
 }
 
 /// Apple's on-device Foundation Models, given the photo and its date. Vision's isUtility gates
@@ -41,17 +49,23 @@ public struct FoundationModelsJudge: Judge {
         #endif
     }
 
-    public func judge(_ photo: Photo) async -> Verdict? {
+    public func judge(_ photo: Photo) async -> Judged {
         #if !canImport(FoundationModels, _version: 2.0)
-            return nil
+            return .failed
         #else
-            guard #available(macOS 27.0, *) else { return nil }
+            guard #available(macOS 27.0, *) else { return .failed }
             guard let asset = library.assets([photo.uuid])[photo.uuid],
                 let img = try? await offload({ library.cgImage(asset, maxSide: 1024) }) ?? nil
-            else { return nil }
-            guard let vision = analyse(img) else { return nil }
-            guard vision.utility else { return Verdict(keep: true, kind: "picture", reason: "Not a utility image") }
-            return try? await Model.verdict(image: img, taken: photo.date)
+            else { return .failed }
+            guard let vision = analyse(img) else { return .failed }
+            guard vision.utility else {
+                return .verdict(Verdict(keep: true, kind: "picture", reason: "Not a utility image"))
+            }
+            do {
+                return .verdict(try await Model.verdict(image: img, taken: photo.date))
+            } catch {
+                return Model.judged(error)
+            }
         #endif
     }
 }
@@ -88,6 +102,16 @@ public struct FoundationModelsJudge: Judge {
             let f = ISO8601DateFormatter()
             f.formatOptions = [.withFullDate]
             return f.string(from: date)
+        }
+
+        /// Only a refusal is about the photo itself; anything else may pass next launch.
+        static func judged(_ error: Error) -> Judged {
+            switch error {
+            case LanguageModelSession.GenerationError.guardrailViolation, LanguageModelSession.GenerationError.refusal,
+                LanguageModelError.guardrailViolation, LanguageModelError.refusal:
+                .unjudgeable
+            default: .failed
+            }
         }
 
         static func verdict(image: CGImage, taken: Date?) async throws -> Verdict {

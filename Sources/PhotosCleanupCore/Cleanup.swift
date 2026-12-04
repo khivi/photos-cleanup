@@ -90,8 +90,8 @@ public actor Cleanup {
     var verdicts: [String: Verdict] = [:]
     var verdictQueue: [Photo] = []
     var inflight: Set<String> = []  // queued or being judged; "pending" is its size
-    /// Photos the model couldn't judge (e.g. its safety guardrails refused); retried after a
-    /// restart, not on every poll, or the progress bar never finishes.
+    /// Photos the model couldn't judge, not asked again this session or the progress bar never
+    /// finishes. Refusals are cached and never asked again; other failures are retried after a restart.
     var unjudgeable: Set<String> = []
     var classify = JobProgress()
     var classifierRunning = false
@@ -120,12 +120,12 @@ public actor Cleanup {
         )
         async let caches = offload { (Self.readVision(visionURL), Self.readVerdicts(verdictURL)) }
         let all = try await offload { try library.photos() }
-        let ((read, lines), verdicts) = try await caches
+        let ((read, lines), (verdicts, unjudgeable)) = try await caches
         photos = all.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
         byUUID = Dictionary(photos.map { ($0.uuid, $0) }, uniquingKeysWith: { a, _ in a })
         let photos = photos
         near = try await offload { Self.pairAll(photos, read, lines, visionURL) }
-        (vision, visionLines, self.verdicts) = (read, lines, verdicts)
+        (vision, visionLines, self.verdicts, self.unjudgeable) = (read, lines, verdicts, unjudgeable)
         generation += 1
     }
 
@@ -447,11 +447,15 @@ public actor Cleanup {
         return verdictQueue.removeFirst()
     }
 
-    func recordVerdict(_ uuid: String, _ verdict: Verdict?) {
-        if let verdict {
+    func recordVerdict(_ uuid: String, _ result: Judged) {
+        switch result {
+        case .verdict(let verdict):
             verdicts[uuid] = verdict
             appendLines(Self.verdictCache, [Self.verdictLine(uuid, verdict)])
-        } else {
+        case .unjudgeable:
+            unjudgeable.insert(uuid)
+            appendLines(Self.verdictCache, [jsonLine(["uuid": uuid, "unjudgeable": true])])
+        case .failed:
             unjudgeable.insert(uuid)
         }
         inflight.remove(uuid)
@@ -669,15 +673,20 @@ public actor Cleanup {
         jsonLine(["uuid": uuid, "keep": v.keep, "kind": v.kind, "reason": v.reason])
     }
 
-    static func readVerdicts(_ url: URL) -> [String: Verdict] {
+    /// Refusal lines carry no keep or kind, so older builds skip them.
+    static func readVerdicts(_ url: URL) -> (verdicts: [String: Verdict], unjudgeable: Set<String>) {
         var out: [String: Verdict] = [:]
+        var refused: Set<String> = []
         for row in readJSONLines(url) {
-            if let uuid = row["uuid"] as? String, let keep = row["keep"] as? Bool, let kind = row["kind"] as? String {
+            guard let uuid = row["uuid"] as? String else { continue }
+            if let keep = row["keep"] as? Bool, let kind = row["kind"] as? String {
                 out[uuid] = Verdict(
                     keep: keep || !deletableKinds.contains(kind), kind: kind, reason: row["reason"] as? String ?? "")
+            } else if row["unjudgeable"] as? Bool == true {
+                refused.insert(uuid)
             }
         }
-        return out
+        return (out, refused.filter { out[$0] == nil })
     }
 }
 
