@@ -972,6 +972,67 @@ extension ReviewModel {
         #expect(m.groups.map { $0.photos.map(\.id) } == [["p1"], ["p2"], ["p3"], ["p4"]])
     }
 
+    @Test func thePassMenuSplitsOnlyThatPassUntilQuit() async throws {
+        func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+        let photos = [
+            Photo(uuid: "p1", date: at("2026-10-20T12:00:00Z")), Photo(uuid: "p2", date: at("2026-08-05T12:00:00Z")),
+            Photo(uuid: "p3", date: at("2026-07-01T12:00:00Z")), Photo(uuid: "p4", date: at("2024-03-05T12:00:00Z")),
+            Photo(uuid: "s1", date: at("2026-10-20T12:00:00Z"), screenshot: true),
+            Photo(uuid: "s2", date: at("2026-08-05T12:00:00Z"), screenshot: true),
+        ]
+        let (c, _) = try await makeCleanup(
+            photos, vision: ["p1": vr(-0.9), "p2": vr(-0.95), "p3": vr(-0.99), "p4": vr(-0.8)])
+        let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
+        await m.select(.pass("low-quality"))
+        #expect(m.sectionChoice == .auto && m.groups.count == 4)
+        m.click("p2")
+        m.mark(["p2"], .keep)
+
+        m.sectionChoice = .year
+        #expect(m.focusPosition == "Year 1 of 2" && m.currentGroup?.photos.map(\.id).contains("p2") == true)
+        #expect(m.decisions["p2"] == .keep)
+        m.period = .quarter  // Settings: the pass keeps its own
+        #expect(m.groups.count == 2)
+
+        await m.select(.pass("screenshots"))
+        #expect(m.sectionChoice == .quarter && m.groups.count == 2)  // follows Settings
+        await m.select(.pass("low-quality"))
+        #expect(m.sectionChoice == .year && m.groups.count == 2)
+
+        await m.select(.pass("bursts"))
+        #expect(m.sectionChoice == nil)
+        m.sectionChoice = .month
+        await m.select(.unsure)
+        #expect(m.sectionChoice == nil)
+        await m.select(.pass("screenshots"))
+        #expect(m.sectionChoice == .quarter)
+
+        await m.select(.pass("low-quality"))
+        m.sectionChoice = .month
+        await m.refresh()
+        #expect(m.groups.count == 4)
+    }
+
+    @Test func theAutoItemNamesItsPick() async throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        func shots(_ n: Int, every months: Int) -> [Photo] {
+            (0..<n).map {
+                Photo(
+                    uuid: "s\($0)", date: cal.date(from: DateComponents(year: 2000, month: 1 + $0 * months, day: 15)),
+                    screenshot: true)
+            }
+        }
+        for (ps, pick) in [(shots(30, every: 1), "Auto (Quarter)"), (shots(30, every: 3), "Auto (Year)")] {
+            let (c, _) = try await makeCleanup(ps, vision: [:])
+            let m = ReviewModel(cleanup: c, dir: tempDir(), defaults: freshDefaults())
+            await m.refreshCounts()
+            await m.select(.pass("screenshots"))
+            m.sectionChoice = .month
+            #expect(m.sectionLabel(.auto) == pick && m.sectionLabel(.month) == "Month")
+        }
+    }
+
     @Test func theOverviewPointsToSectionsWhenAutoSplitsCoarserThanMonths() async throws {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = .current
@@ -986,7 +1047,13 @@ extension ReviewModel {
         await m.refreshCounts()
         #expect(m.autoPeriods["screenshots"] == .quarter && m.autoPeriods["videos"] == .month)
         #expect(m.overviewNotes.contains(ReviewModel.sectionsNote))
-        m.period = .month  // set by hand: no note
+        await m.select(.pass("screenshots"))
+        m.sectionChoice = .month  // the coarse pass, set by hand: no note
+        #expect(!m.overviewNotes.contains(ReviewModel.sectionsNote))
+        m.sectionChoice = .auto
+        m.period = .month
+        #expect(m.overviewNotes.contains(ReviewModel.sectionsNote))  // the pass is still on Auto
+        m.sectionChoice = .month
         #expect(!m.overviewNotes.contains(ReviewModel.sectionsNote))
 
         let (small, _) = try await makeCleanup(few, vision: [:])

@@ -85,6 +85,8 @@ public final class ReviewModel {
     public private(set) var autoPeriods: [String: Period] = [:]
     /// Settings, Sections: how the passes without groups split. A change regroups the open pass.
     public var period: Period = .auto { didSet { if period != oldValue { regroup() } } }
+    /// The header's section-size menu: a pass's own period, over `period`, until the app quits.
+    private var passPeriods: [String: Period] = [:]
     /// A cleanup run: Start Cleanup or Continue opened this view. Choosing a view yourself ends it.
     public private(set) var inRun = false
     /// The open step's section count when the run reached it, for its share done.
@@ -444,7 +446,7 @@ public final class ReviewModel {
                     items = Self.flat(gs)
                 } else {
                     passOrder = Self.ranks(r.photos)
-                    (items, gs) = bySection(r.photos)
+                    (items, gs) = bySection(r.photos, key)
                 }
             } else {
                 gs = unsureGroups(await cleanup.photos)
@@ -480,10 +482,12 @@ public final class ReviewModel {
         Dictionary(ps.enumerated().map { ($1.id, $0) }, uniquingKeysWith: min)
     }
 
-    /// A pass without groups in sections by `period`, the pass's own order within each.
-    func bySection(_ ps: [PassPhoto]) -> (items: [PassPhoto], groups: [BurstGroup]) {
+    func period(for key: String) -> Period { passPeriods[key] ?? period }
+
+    /// A pass without groups in sections by its period, the pass's own order within each.
+    func bySection(_ ps: [PassPhoto], _ key: String) -> (items: [PassPhoto], groups: [BurstGroup]) {
         let ordered = ps.sorted { (passOrder[$0.id] ?? .max) < (passOrder[$1.id] ?? .max) }
-        let gs = period.sections(ordered.map(\.photo))
+        let gs = period(for: key).sections(ordered.map(\.photo))
         let byID = Dictionary(ps.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return (gs.flatMap { $0.photos.compactMap { byID[$0.id] } }, gs)
     }
@@ -504,7 +508,7 @@ public final class ReviewModel {
             passOrder = Self.ranks(r.photos)
             (photos, groups) = bySection(
                 photos.map { p in fresh[p.id].map { PassPhoto(photo: p.photo, verdict: $0.verdict) } ?? p }
-                    + r.photos.filter { !have.contains($0.id) })
+                    + r.photos.filter { !have.contains($0.id) }, key)
         }
         // The section on screen keeps its marks: Accept files what the user sees.
         for p in photos where !touched.contains(p.id) && (decisions[p.id] == nil || !onScreen.contains(p.id)) {
@@ -522,7 +526,7 @@ public final class ReviewModel {
 
     private func regroup() {
         guard let key = view.passKey, !Passes.grouped.contains(key) else { return }
-        (photos, groups) = bySection(photos)
+        (photos, groups) = bySection(photos, key)
     }
 
     public func refreshCounts() async {
@@ -1263,6 +1267,22 @@ extension ReviewModel {
         guard inPass, !isGrouped else { return nil }
         return groups.lazy.compactMap { Period(key: $0.best) }.first
     }
+    /// The header's section-size menu for the open pass; nil in Bursts, Similar and the other views.
+    public var sectionChoice: Period? {
+        get { inPass && !isGrouped ? view.passKey.map(period(for:)) : nil }
+        set {
+            guard let key = view.passKey, let newValue, sectionChoice != nil, newValue != sectionChoice else { return }
+            passPeriods[key] = newValue
+            regroup()
+        }
+    }
+    /// A section-size menu item: "Auto (Year)" names Auto's pick for the open pass.
+    public func sectionLabel(_ p: Period) -> String {
+        guard p == .auto, let pick = view.passKey.flatMap({ autoPeriods[$0] }) else { return p.title }
+        return "\(p.title) (\(pick.title))"
+    }
+    public static let sectionHelp =
+        "How this pass splits into sections, until you quit. Settings (⌘,), Sections, sets the rest."
     /// A section's tooltips name the key only on the current section, where the key acts.
     public func confirmHelp(_ g: BurstGroup) -> String {
         "Accept this \(sectionUnit)" + (inPass ? "" : ": files its Keep and Remove marks; Unsure photos stay")
@@ -1341,14 +1361,14 @@ extension ReviewModel {
 
     /// Auto split a pass with photos left by quarter or year.
     private var autoIsCoarse: Bool {
-        period == .auto
-            && Passes.all.contains {
-                !Passes.grouped.contains($0.key) && (counts[$0.key] ?? nil) ?? 0 > 0
-                    && (autoPeriods[$0.key] ?? .month) != .month
-            }
+        Passes.all.contains {
+            !Passes.grouped.contains($0.key) && period(for: $0.key) == .auto && (counts[$0.key] ?? nil) ?? 0 > 0
+                && (autoPeriods[$0.key] ?? .month) != .month
+        }
     }
 
-    public static let sectionsNote = "Long passes split by quarter or year. Change it in Settings (⌘,), Sections."
+    public static let sectionsNote =
+        "Long passes split by quarter or year. Change it above a pass, or in Settings (⌘,), Sections."
 
     /// The other steps waiting: photos to apply, then photos an older version left in Delete Me albums;
     /// and the Sections setting, once Auto splits a pass coarser than by month.
