@@ -28,6 +28,7 @@ Not pursuing:
 - **Progress stats (photos removed and kept to date).** Decided 2026-12-03: motivation only, like streaks. Totals would also undercount: logs before the release after 0.12.1 held only photos with a verdict.
 - **Places ("from one trip").** Decided 2026-12-03: place names need reverse geocoding, a network call; the app promises none (README, SECURITY.md) and has no network entitlement.
 - **Recent photos ("Added this week").** Decided 2026-12-03: the Overview already counts what is left in each pass, and Keeps leave the passes for the Keep album, so after one full cleanup those counts are the new photos. PhotoKit has no public date-added.
+- **Eyes open.** Decided 2026-12-03: until a ★ with closed eyes shows up on the real library. Vision gives eye landmarks, not openness, so it needs a threshold set by eye, a new request, a cache change and a rescan. It would rank the ★, not only explain it.
 - **Streaks, widgets, reminders, swiping, video compression, Live Photo → still.** Phone retention features; compression and conversion re-import through PhotoKit and lose metadata.
 
 ## Packaging and CI
@@ -53,10 +54,6 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 ## UX
 
 Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply keeps "Apply" (it deletes and files Keeps); Decided 2026-12-02: the tab of accepted photos is "Apply to Photos"; its button reads "Apply to Photos…", the same name, with no count; the dialog gives the count. Decided 2026-12-03: "Apply N Accepted…" was tried and dropped, because it didn't match the tab, and the count on the button read as the open pass's.
-
-Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
-
-- [ ] **Eyes open in "Why this photo?":** "eyes closed" as why a burst frame lost. Not measured today: face quality (`VisionResult.face`) is general and covers only the worst face. Needs a face-landmarks Vision request in `Library.swift`, cached, and a rescan.
 
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
 
