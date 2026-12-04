@@ -1379,6 +1379,8 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(!m.pending.isEmpty && !m.showsApply)
         await m.select(.pending)
         #expect(m.showsApply)
+        m.cancelAll()
+        #expect(m.view == .pending && m.pending.isEmpty && !m.showsApply)
     }
 
     @Test func doubleClickInABurstPicksThatShotAsBest() async throws {
