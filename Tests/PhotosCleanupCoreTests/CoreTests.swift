@@ -434,8 +434,8 @@ private func atHours(_ hours: KeyValuePairs<String, Double>) -> [Photo] {
 /// Each row as "kind uuid decision verdict_keep", with "-" for a missing field.
 private func decisionRows(_ dir: URL) -> Set<String> {
     Set(
-        readJSONLines(dir.appendingPathComponent(Cleanup.decisionsLog)).map { r in
-            ["kind", "uuid", "decision", "verdict_keep"].map { r[$0].map { "\($0)" } ?? "-" }.joined(separator: " ")
+        (DecisionStore(dir: dir)?.rows() ?? []).map { r in
+            [r.kind ?? "-", r.uuid, r.decision, r.verdictKeep.map { $0 ? "1" : "0" } ?? "-"].joined(separator: " ")
         })
 }
 
@@ -456,23 +456,30 @@ private func decisionRows(_ dir: URL) -> Set<String> {
         ])
 }
 
-@Test func theDecisionsLogMovesOutOfTheCacheFolder() async throws {
-    let (cache, logs) = (tempDir(), tempDir())
-    let old = cache.appendingPathComponent(Cleanup.decisionsLog)
-    try "{\"uuid\":\"old\"}\n".write(to: old, atomically: true, encoding: .utf8)
-    let c = Cleanup(
-        library: FakeLibrary([Photo(uuid: "a")]), judge: FakeJudge(off: "off"), cacheDir: cache, ignoreAlbums: [],
-        logDir: logs)
-    #expect(!FileManager.default.fileExists(atPath: old.path))
-    try await c.load()
-    _ = try await c.apply(delete: [:], keep: ["a": "bursts"])
+@Test func aLaterDecisionReplacesTheEarlierOne() throws {
+    let dir = tempDir()
+    let store = try #require(DecisionStore(dir: dir))
+    let day = Date(timeIntervalSince1970: 86_400)
+    #expect(store.counts() == DecisionStore.Counts())
+    #expect(store.record([.init(uuid: "a", decision: "keep")], at: day))
     #expect(
-        readJSONLines(logs.appendingPathComponent(Cleanup.decisionsLog)).map { $0["uuid"] as? String } == ["old", "a"])
+        store.record(
+            [.init(uuid: "a", decision: "delete", kind: "bursts"), .init(uuid: "b", decision: "delete")],
+            at: day.addingTimeInterval(60)))
+    #expect(store.counts() == DecisionStore.Counts(kept: 0, removed: 2, since: day))
+    #expect(DecisionStore(dir: dir)?.rows().map(\.decision) == ["delete", "delete"])  // on disk
+}
 
-    try "{\"uuid\":\"older\"}\n".write(to: old, atomically: true, encoding: .utf8)
-    _ = Cleanup(library: FakeLibrary([]), judge: FakeJudge(), cacheDir: cache, ignoreAlbums: [], logDir: logs)
-    #expect(readJSONLines(logs.appendingPathComponent(Cleanup.decisionsLog)).count == 3)
-    #expect(!FileManager.default.fileExists(atPath: old.path))
+@Test func applyWorksWithoutADecisionsFile() async throws {
+    let file = tempDir().appendingPathComponent("not-a-dir")
+    try Data().write(to: file)
+    let c = Cleanup(
+        library: FakeLibrary([Photo(uuid: "a"), Photo(uuid: "b")]), judge: FakeJudge(off: "off"), cacheDir: tempDir(),
+        ignoreAlbums: [], logDir: file)
+    try await c.load()
+    let r = try await c.apply(delete: ["a": "bursts"], keep: ["b": "bursts"])
+    #expect(r == Cleanup.Applied(deleted: ["a"], kept: ["b"]))
+    #expect(await c.totals() == Cleanup.Totals(library: 1, kept: nil, removed: nil, since: nil))
 }
 
 @Test func footprintCountsMemoryInUse() throws {

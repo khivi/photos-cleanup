@@ -256,6 +256,32 @@ extension ReviewModel {
         #expect(!m.committing)
     }
 
+    @Test func overviewTotalsCountApplyAndWhatIsLeft() async throws {
+        let (c, _) = try await makeCleanup(
+            shots("a", "b", "c") + [Photo(uuid: "x")],
+            vision: ["a": vr(0.9), "b": vr(0.9), "c": vr(0.9), "x": vr(-0.9, utility: true)],
+            verdicts: ["a": dropV, "b": dropV, "c": dropV, "x": dropV],
+            judge: FakeJudge(off: "off"))
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.refreshPassCounts()
+        let totals = { Dictionary(uniqueKeysWithValues: m.overviewTotals.map { ($0.id, $0.count) }) }
+        #expect(m.overviewTotals.map(\.id) == ["library", "kept", "removed", "pending"])
+        #expect(m.counts["paperwork"] == 1 && m.counts["low-quality"] == 1)  // x, in both
+        #expect(totals() == ["library": 4, "kept": 0, "removed": 0, "pending": 0])
+        #expect(m.overviewHeadline == "4 photos to review")
+        #expect(m.overviewTotalsNote() == nil)
+
+        await m.select(.pass("screenshots"))
+        m.mark(["c"], .keep)
+        m.mark(["b"], .unsure)
+        await m.confirmEverySection()
+        #expect(totals() == ["library": 4, "kept": 0, "removed": 0, "pending": 2])  // a and c; b is Unsure
+        await m.apply()
+        #expect(totals() == ["library": 3, "kept": 1, "removed": 1, "pending": 0])
+        #expect(m.overviewHeadline == "2 photos to review")  // x, and b in Unsure
+        #expect(m.overviewTotalsNote()?.hasPrefix("Kept and removed since ") == true)
+    }
+
     @Test func commitErrorSetsStatus() async throws {
         let lib = FakeLibrary(shots("a"), status: "denied")
         let (c, _) = try await makeCleanup([], judge: FakeJudge(off: "off"), library: lib)

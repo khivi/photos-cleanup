@@ -1,12 +1,27 @@
 import PhotosCleanupCore
 import SwiftUI
 
-/// The Overview: what's left in each pass and Unsure, and Start Cleanup. Labels come from `ReviewModel`.
+/// The Overview: totals to date, what’s left in each pass and Unsure, and Start Cleanup. Labels come from `ReviewModel`.
 struct OverviewView: View {
     let model: ReviewModel
 
     var body: some View {
         Form {
+            if !model.overviewTotals.isEmpty {
+                Section {
+                    HStack(spacing: 0) {
+                        ForEach(Array(model.overviewTotals.enumerated()), id: \.element.id) { i, total in
+                            if i > 0 { Divider().padding(.horizontal, 16) }
+                            TotalTile(total: total)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                } footer: {
+                    if let note = model.overviewTotalsNote() {
+                        Text(note).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
             Section {
                 Text(model.overviewHeadline).font(.title2.weight(.semibold))
                     .accessibilityIdentifier("overview-headline")
@@ -39,5 +54,28 @@ struct OverviewView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// One total: the count large, its name under it.
+private struct TotalTile: View {
+    let total: ReviewModel.OverviewTotal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Group {
+                if let n = total.count {
+                    Text(n.formatted()).monospacedDigit()
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .font(.system(size: 28, weight: .semibold, design: .rounded))
+            .frame(height: 34, alignment: .leading)
+            Text(total.title).font(.callout).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("overview-total-\(total.id)")
     }
 }

@@ -58,7 +58,7 @@ public struct JobProgress: Sendable, Equatable {
     public var fraction: Double { total == 0 ? 0 : Double(total - pending) / Double(total) }
 }
 
-/// One name per pass: the key is the UI view and the decisions.jsonl kind; the title is the
+/// One name per pass: the key is the UI view and the decisions table's kind; the title is the
 /// tab label.
 public enum Passes {
     public static let all: [(key: String, title: String)] = [
