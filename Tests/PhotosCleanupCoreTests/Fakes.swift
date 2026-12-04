@@ -53,13 +53,6 @@ final class FakeLibrary: PhotoLibrary {
         return uuids.count
     }
 
-    /// Photos moved out of their Delete Me album in Photos after launch.
-    let leftWaiting = Mutex<Set<String>>([])
-    func waitingMembers() throws -> Set<String> {
-        let left = leftWaiting.withLock { $0 }
-        return Set(all.filter { Passes.waitingAlbum(in: $0.albums) != nil && !left.contains($0.uuid) }.map(\.uuid))
-    }
-
     /// Per uuid: the modification date `exportable()` reports (0 if unset).
     let modified = Mutex<[String: Double]>([:])
     /// Per uuid: the original file name `exportName` reports (the uuid if unset).
@@ -87,7 +80,7 @@ final class FakeLibrary: PhotoLibrary {
     func importIndex() throws -> [LibraryShot] {
         let s = sizes.withLock { $0 }
         return all.compactMap { p in
-            guard let d = p.date, Passes.waitingAlbum(in: p.albums) == nil else { return nil }
+            guard let d = p.date else { return nil }
             let (w, h) = s[p.uuid] ?? (4032, 3024)
             return LibraryShot(id: p.uuid, date: d, width: w, height: h)
         }

@@ -16,8 +16,6 @@ public protocol PhotoLibrary: Sendable {
     /// Deletes the photos it finds; macOS asks the user first. Returns how many were deleted:
     /// 0 when the user cancels.
     func delete(uuids: [String]) throws -> Int
-    /// The photos in a Delete Me album now, read fresh: the user may have moved some out in Photos.
-    func waitingMembers() throws -> Set<String>
     /// Every photo and video to back up, hidden ones and every burst frame included.
     func exportable() throws -> [ExportItem]
     /// The photo's original file name without extension, the stem its exported files share; nil if it's gone.
@@ -25,8 +23,7 @@ public protocol PhotoLibrary: Sendable {
     /// Writes the photo's files as `<stem>.<ext>` and `<stem>_edited.<ext>` under `dest`,
     /// downloading iCloud originals.
     func export(_ uuid: String, stem: String, to dest: URL) async throws
-    /// Every photo and video with a capture date, for Import to match files against. Photos in a
-    /// Delete Me album are left out: after Delete in Photos… the file is the only copy.
+    /// Every photo and video with a capture date, for Import to match files against.
     func importIndex() throws -> [LibraryShot]
     /// The file names Photos keeps for the photo (a Live Photo has two), lowercased.
     func fileNames(_ uuid: String) -> Set<String>
@@ -203,22 +200,12 @@ extension PhotoKitLibrary {
 
     func resources(_ uuid: String) -> [PHAssetResource] { asset(uuid).map(PHAssetResource.assetResources) ?? [] }
 
-    public func waitingMembers() throws -> Set<String> {
-        try requireAccess()
-        var waiting: Set<String> = []
-        PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { c, _, _ in
-            guard Passes.waitingAlbum(in: [c.localizedTitle ?? ""]) != nil else { return }
-            PHAsset.fetchAssets(in: c, options: nil).enumerateObjects { a, _, _ in waiting.insert(Self.uuid(a)) }
-        }
-        return waiting
-    }
-
     public func importIndex() throws -> [LibraryShot] {
-        let waiting = try waitingMembers()
+        try requireAccess()
         var out: [LibraryShot] = []
         PHAsset.fetchAssets(with: Self.everyAsset).enumerateObjects { a, _, _ in
             let id = Self.uuid(a)
-            if let d = a.creationDate, !waiting.contains(id) {
+            if let d = a.creationDate {
                 out.append(LibraryShot(id: id, date: d, width: a.pixelWidth, height: a.pixelHeight))
             }
         }

@@ -22,7 +22,7 @@ struct ReviewScreen: View {
     }
 
     private var items: [PassPhoto] {
-        model.view == .deleted ? model.deleted.map { PassPhoto(photo: $0) } : model.photos
+        model.photos
     }
 
     private var selection: Binding<ReviewView?> {
@@ -163,14 +163,6 @@ struct ReviewScreen: View {
             Button(model.inspectorToggleLabel, systemImage: "info.circle") { model.showsInspector.toggle() }
                 .accessibilityIdentifier("inspector-toggle")
         }
-        if model.view == .deleted {
-            ToolbarItem {
-                Button(model.deleteInPhotosLabel, systemImage: "trash") { Task { await model.deleteInPhotos() } }
-                    .labelStyle(.titleAndIcon)
-                    .disabled(!model.canDeleteInPhotos)
-                    .accessibilityIdentifier("delete-in-photos")
-            }
-        }
         if model.view == .pending {
             ToolbarItem {
                 Button(ReviewModel.cancelAllLabel, systemImage: "arrow.uturn.backward") { model.askCancelAll() }
@@ -191,7 +183,7 @@ struct ReviewScreen: View {
             .accessibilityIdentifier("apply")
     }
 
-    /// One line under the grid for what used to be banners: after a move, To be deleted's albums, errors.
+    /// One line under the grid for what used to be banners: after a move, errors.
     @ViewBuilder private var statusBar: some View {
         let lines = [
             model.banner, model.error, model.progressError, model.verdictsOff.map { "\($0). Everything else works." },
@@ -432,7 +424,6 @@ struct ReviewScreen: View {
     private func cell(_ p: PassPhoto, compact: Bool = false, large: CGFloat? = nil) -> some View {
         let mark: PhotoCell.Mark =
             switch model.view {
-            case .deleted: .deleteMe
             case .pending: model.pending[p.id]?.keep == true ? .none : .decision(.delete)
             case .pass, .unsure: model.decision(p.id).map { .decision($0) } ?? .none
             case .export, .importFolders, .overview: .none
@@ -456,7 +447,6 @@ struct ReviewScreen: View {
                 model.click(p.id, extend: mods.contains(.shift), toggle: mods.contains(.command))
             }
         )
-        .help(model.view == .deleted ? model.deletedAlbum[p.id] ?? "" : "")
     }
 }
 
@@ -514,7 +504,6 @@ extension ReviewView {
         case .overview: "tab-overview"
         case .pass(let key): "tab-\(key)"
         case .unsure: "tab-unsure"
-        case .deleted: "tab-deleted"
         case .export: "tab-export"
         case .importFolders: "tab-import"
         case .pending: "tab-pending"
@@ -555,8 +544,6 @@ struct ReviewCommands: Commands {
             Button(model?.inspectorToggleLabel ?? "Show Info") { model?.showsInspector.toggle() }
                 .keyboardShortcut("i").disabled(model == nil)
             Button("Preview (Space)") { model?.togglePreview() }.disabled(model == nil)
-            Button(model?.deleteInPhotosLabel ?? "Delete in Photos…") { Task { await model?.deleteInPhotos() } }
-                .disabled(model?.canDeleteInPhotos != true)
             Button(model?.applyButtonLabel ?? "Apply to Photos…") { Task { await model?.askApply() } }
                 .disabled(model?.canApply != true)
             if canShowInPhotos {

@@ -59,7 +59,7 @@ public struct JobProgress: Sendable, Equatable {
 }
 
 /// One name per pass: the key is the UI view and the decisions.jsonl kind; the title is the
-/// tab label. Renaming a title strands its old Delete Me album (`waitingAlbum`).
+/// tab label.
 public enum Passes {
     public static let all: [(key: String, title: String)] = [
         ("screenshots", "Screenshots"),
@@ -84,13 +84,6 @@ public enum Passes {
     /// Every photo kept by Apply, from any pass: none of them is suggested again. Not in
     /// cleanupAlbumNames, so it also counts as a user album.
     public static let keepAlbum = "Photos Cleanup - Keep"
-
-    /// The Delete Me album among a photo's albums, if any. Apply deletes directly; these albums are
-    /// from versions that filed Remove photos into "<Pass title> - Delete Me" first.
-    public static func waitingAlbum(in albums: [String]) -> String? {
-        let names = Set((all.map(\.title) + [allTitle]).map { "\($0) - Delete Me" })
-        return albums.sorted().first(where: names.contains)
-    }
 
     /// What each pass recommends, in one sentence: the line above the grid.
     public static let captions: [String: String] = [
@@ -139,13 +132,13 @@ public enum Passes {
     public static let accidentalVideoMax: TimeInterval = 2
 }
 
-/// Review albums, so a photo in one still counts as a candidate. The last five are older review
-/// albums that may still exist in a library.
-public let cleanupAlbumNames: Set<String> = [
-    "Screenshots - Delete Me", "Low Quality - Delete Me", "Low Quality - Review Me",
-    "Cluster Extras - Review Me", "Cluster Keepers", "Similar Photos - Keepers",
-    "Similar Photos - Review Me", "Documents - Review Me",
-]
+/// Albums older versions made, so a photo in one still counts as a candidate: "<Title> - Delete Me"
+/// for every pass and All, and older review albums.
+public let cleanupAlbumNames: Set<String> = Set(
+    (Passes.all.map(\.title) + [Passes.allTitle]).map { "\($0) - Delete Me" } + [
+        "Low Quality - Review Me", "Cluster Extras - Review Me", "Cluster Keepers", "Similar Photos - Keepers",
+        "Similar Photos - Review Me", "Documents - Review Me",
+    ])
 
 public let settingsDir = URL.applicationSupportDirectory.appending(path: "photos-cleanup", directoryHint: .isDirectory)
 

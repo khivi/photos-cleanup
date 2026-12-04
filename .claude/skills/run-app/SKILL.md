@@ -27,7 +27,7 @@ Run when the user asks for a sandbox check, or before a release. These are the s
    - Every step is safe here, Apply to Photos… included: the demo never touches the user's library.
    - Export into a new folder under `/tmp`. The folder picker is a separate system panel. If you can't drive it, ask the user to pick the folder.
 4. Photos part: quit the demo, then follow its steps on "Photos Cleanup Dev".
-   - Never click Apply to Photos… or Delete in Photos…: both delete. The app is working on the user's real library.
+   - Never click Apply to Photos…: it deletes. The app is working on the user's real library.
    - If Photos access or Automation access is not granted yet, stop and ask the user to allow it. Claude can't grant it.
 5. Stop `watch`. Report every `deny` line with the part and step that caused it, or say there were none. Leave out the expected ones that `CONTRIBUTING.md` lists. Also list any step you couldn't drive.
 

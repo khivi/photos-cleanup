@@ -1,6 +1,6 @@
 # Privacy policy
 
-Photos Cleanup is a macOS app. It reviews your Photos library and files unwanted photos into "Delete Me" albums.
+Photos Cleanup is a macOS app. It reviews your Photos library and deletes the photos you choose to remove.
 
 Effective date: 2026-11-10
 
@@ -27,7 +27,7 @@ Photos itself may download a photo from iCloud when the app asks for a preview o
 ## Changes to your library
 
 - The app adds photos you keep to one album, "Photos Cleanup - Keep".
-- The app deletes only photos you flagged, only when you click Apply to Photos… (or Delete in Photos… for an old Delete Me album), and only after macOS asks you to confirm.
+- The app deletes only photos you flagged, only when you click Apply to Photos…, and only after macOS asks you to confirm.
 - Photos keeps deleted photos in Recently Deleted for 30 days. You can restore them there.
 
 ## Contact
