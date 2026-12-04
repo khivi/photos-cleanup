@@ -51,7 +51,6 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply keeps "Apply" (it deletes and files Keeps); Decided 2026-12-02: the tab of accepted photos is "Apply to Photos"; its button reads "Apply to Photos…", the same name, with no count; the dialog gives the count. Decided 2026-12-03: "Apply N Accepted…" was tried and dropped, because it didn't match the tab, and the count on the button read as the open pass's.
 
-- [ ] **Check #34 in the app** before it leaves draft: Apply to Photos… in the toolbar, Skip beside Accept, "Still working" in an empty pass, a double-click switching Keep and Remove.
 - [ ] **Import screenshot**, when a page needs one: from a sample folder with a neutral path (the demo's is under `.build/`).
 
 Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
