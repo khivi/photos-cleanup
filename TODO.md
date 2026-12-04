@@ -41,6 +41,7 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 0.11.0 (build 274) was released on 2026-11-29. 0.12.0 (build 313), submitted the same day, was Ready for Distribution by 2026-12-01. 0.12.1, the first build the `store` job uploaded, was submitted on 2026-12-02 and released on 2026-12-03. App ID 6833111040; `AppStore.provisionprofile` expires 2027-11-10.
 
+- [ ] **Retake the screenshots for 0.13.0** from the demo: the committed set predates 5b937b2 (verdict pills on Screenshots cells) and 5d70536 (toolbar regrouped). App Store `docs/app-store/screenshots/`, `docs/screenshot.jpg`, `docs/social-preview.png`.
 - [ ] Check the store install of 0.12.1: Photos access, Import and Export folders kept across relaunch, no Show in Photos.
 
 ## UX
