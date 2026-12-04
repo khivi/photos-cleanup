@@ -1546,6 +1546,18 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m2.why?.lines == [ok("You edited it in Photos."), no("Score -0.90 · Low Quality at -0.75 or below")])
     }
 
+    @Test func whyThisPhotoGivesAVideosLength() async throws {
+        let (c, _) = try await makeCleanup([
+            Photo(uuid: "s", isMovie: true, duration: 1.5), Photo(uuid: "l", isMovie: true, duration: 45),
+        ])
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("videos"))
+        m.click("s")
+        #expect(m.why?.lines == [no("1.5 seconds long: clips under 2 seconds are usually accidental.")])
+        m.click("l")
+        #expect(m.why?.lines == [ok("0:45 long: 2 seconds or longer is kept.")])
+    }
+
     @Test func whyThisPhotoGivesTheVerdictReasonAndNothingWithoutOne() async throws {
         let (c, _) = try await makeCleanup(
             shots("k", "n"), verdicts: ["k": keepV], judge: FakeJudge(off: "off"))

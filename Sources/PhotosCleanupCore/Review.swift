@@ -818,7 +818,7 @@ public final class ReviewModel {
 
     /// The selected photo's reasons; with nothing selected in Bursts or Similar, the current group's ★.
     /// Bursts and Similar compare it with its group, Screenshots and Paperwork give the verdict,
-    /// Low Quality the score and an edit. Nil in Videos, which measure nothing to show.
+    /// Low Quality the score and an edit, Videos the length.
     public var why: Why? {
         let id = selected.count == 1 ? anchor : selected.isEmpty && isGrouped ? currentStar : nil
         guard inPass, let id, let p = photos.first(where: { $0.id == id }) else { return nil }
@@ -831,6 +831,22 @@ public final class ReviewModel {
                 ])
         }
         let edited = p.photo.edited ? Why.Line("You edited it in Photos.", keep: true) : nil
+        if view.passKey == "videos" {
+            let secs = { (x: Double) in x.formatted(.number.precision(.fractionLength(0...1))) }
+            let max = Passes.accidentalVideoMax
+            let d = p.photo.duration
+            return Why(
+                id: id,
+                lines: [
+                    d < max
+                        ? .init(
+                            "\(secs(d)) seconds long: clips under \(secs(max)) seconds are usually accidental.",
+                            keep: false)
+                        : .init(
+                            "\(p.photo.durationLabel ?? secs(d)) long: \(secs(max)) seconds or longer is kept.",
+                            keep: true)
+                ])
+        }
         if view.passKey == "low-quality" {
             let lines = [edited, scoreLine(id).map { Why.Line($0, keep: false) }].compactMap { $0 }
             return lines.isEmpty ? nil : Why(id: id, lines: lines)
