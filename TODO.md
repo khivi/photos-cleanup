@@ -21,7 +21,6 @@ Not pursuing:
 - **Date range.** The Keep album hides reviewed photos, so a rerun shows only new ones.
 - **Side-by-side compare in a group.** ←/→ in the preview flips between frames.
 - **Anything sorted by size, or "you can recover N GB".** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key.
-- **Show Only Remove.** Removed 2026-12-02: switching the grid to its empty state crashed 0.12.1 in AppKit's constraint update. Each section header counts its Keeps and Removes instead.
 - **Apply to Photos in the Apply dialog, not a tab.** The tab is a grid: select accepted photos and Send back to review before anything is deleted. A dialog can't hold that.
 - **Quick Wins queue and confidence labels.** Decided 2026-12-03: no pass has a reliable "how sure" signal. Verdicts are yes/no, so Screenshots and Paperwork would all get one label. A cross-pass queue would rebuild the Review screen.
 - **Short sessions (a ~30-photo queue).** Decided 2026-12-03: you can stop after any section and Apply. Accepted photos are saved across a quit; marks that are not accepted are not, so quitting with marks asks first (#37).
