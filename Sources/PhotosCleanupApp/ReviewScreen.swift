@@ -22,7 +22,7 @@ struct ReviewScreen: View {
     }
 
     private var items: [PassPhoto] {
-        model.view == .deleted ? model.deleted.map { PassPhoto(photo: $0) } : model.shownPhotos
+        model.view == .deleted ? model.deleted.map { PassPhoto(photo: $0) } : model.photos
     }
 
     private var selection: Binding<ReviewView?> {
@@ -61,13 +61,20 @@ struct ReviewScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationTitle(model.windowTitle)
                 .navigationSubtitle(model.windowSubtitle)
+                // Inside .inspector: outside it, the insets draw over the header instead of pushing it down.
+                .safeAreaInset(edge: .top, spacing: 0) { if !model.runSteps.isEmpty { runStrip } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
                 .toolbar { toolbar }
                 .inspector(isPresented: $model.showsInspector) {
                     InspectorView(model: model, thumbnails: thumbnails) { focused = true }
                         .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
                 }
-                .safeAreaInset(edge: .top, spacing: 0) { if !model.runSteps.isEmpty { runStrip } }
-                .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
+                .confirmationDialog(model.cancelAllTitle, isPresented: $model.confirmingCancelAll) {
+                    Button("Cancel Accepted", role: .destructive) { model.cancelAll() }
+                        .accessibilityIdentifier("cancel-all-confirm")
+                } message: {
+                    Text(ReviewModel.cancelAllNote)
+                }
                 .confirmationDialog("Apply to Photos?", isPresented: $model.confirmingApply) {
                     Button("Apply") { Task { await model.apply() } }
                         .accessibilityIdentifier("apply-confirm")
@@ -153,17 +160,6 @@ struct ReviewScreen: View {
             Button(model.inspectorToggleLabel, systemImage: "info.circle") { model.showsInspector.toggle() }
                 .accessibilityIdentifier("inspector-toggle")
         }
-        if model.canFilter {
-            ToolbarItem {
-                @Bindable var model = model
-                Toggle(
-                    ReviewModel.onlyDeleteLabel, systemImage: "line.3.horizontal.decrease.circle",
-                    isOn: $model.onlyDelete
-                )
-                .help(ReviewModel.onlyDeleteLabel)
-                .accessibilityIdentifier("only-delete-toggle")
-            }
-        }
         if model.view == .deleted {
             ToolbarItem {
                 Button(model.deleteInPhotosLabel, systemImage: "trash") { Task { await model.deleteInPhotos() } }
@@ -174,20 +170,22 @@ struct ReviewScreen: View {
         }
         if model.view == .pending {
             ToolbarItem {
-                Button(ReviewModel.sendBackLabel, systemImage: "arrow.uturn.backward") { model.sendBack() }
+                Button(ReviewModel.cancelAllLabel, systemImage: "arrow.uturn.backward") { model.askCancelAll() }
                     .labelStyle(.titleAndIcon)
-                    .disabled(!model.canSendBack)
-                    .accessibilityIdentifier("send-back")
+                    .disabled(!model.canCancelAll)
+                    .accessibilityIdentifier("cancel-all")
             }
         }
         if model.showsApply {
-            ToolbarItem {
-                Button(model.applyButtonLabel) { Task { await model.askApply() } }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!model.canApply)
-                    .accessibilityIdentifier("apply")
-            }
+            ToolbarItem { applyButton }
         }
+    }
+
+    private var applyButton: some View {
+        Button(model.applyButtonLabel) { Task { await model.askApply() } }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.canApply)
+            .accessibilityIdentifier("apply")
     }
 
     /// One line under the grid for what used to be banners: after a move, To be deleted's albums, errors.
@@ -221,7 +219,7 @@ struct ReviewScreen: View {
             ImportView(model: model)
         } else if model.showsEmptyState {
             ContentUnavailableView {
-                Label(model.emptyStateLabel, systemImage: "checkmark.circle")
+                Label(model.emptyStateLabel, systemImage: model.emptyStateIcon)
             } actions: {
                 if model.canMark, let label = model.continueLabel {
                     Button(label) { Task { await model.advance() } }
@@ -251,11 +249,10 @@ struct ReviewScreen: View {
         .accessibilityIdentifier("cleanup-progress")
     }
 
-    /// Above the grid, outside its ScrollView so it stays put: the counts and the pass's caption; in a
-    /// pass also where the section on screen is, and its Keep All and Accept.
+    /// Above the grid, outside its ScrollView so it stays put: the pass's caption; in a
+    /// pass also where the section on screen is, and its Skip and Accept.
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(model.summary).font(.headline).accessibilityIdentifier("pass-summary")
             if let caption = model.passCaption {
                 Text(caption).help(model.captionHelp ?? "")
                     .font(.callout).foregroundStyle(.secondary)
@@ -266,14 +263,13 @@ struct ReviewScreen: View {
                         Text(at).font(.subheadline.weight(.semibold)).accessibilityIdentifier("focus-position")
                         Text(ReviewModel.focusNote).font(.callout).foregroundStyle(.secondary)
                     }
-                    Button(ReviewModel.keepAllLabel, systemImage: "checkmark") {
+                    Button(ReviewModel.skipLabel) {
                         focused = true
-                        Task { await model.keepAll() }
+                        Task { await model.skip() }
                     }
-                    .labelStyle(.titleAndIcon)
-                    .help(model.keepAllHelp)
-                    .disabled(!model.canKeepKey)
-                    .accessibilityIdentifier("keep-all")
+                    .help(model.skipHelp)
+                    .disabled(!model.canSkip)
+                    .accessibilityIdentifier("skip")
                     Button(ReviewModel.confirmLabel) {
                         focused = true
                         Task { await model.confirm(g) }
@@ -315,7 +311,7 @@ struct ReviewScreen: View {
                         }
                     } else if model.hasSections {
                         let verdicts = Dictionary(model.photos.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-                        ForEach(model.shownGroups, id: \.best) { group in
+                        ForEach(model.groups, id: \.best) { group in
                             Section {
                                 ForEach(group.photos) { photo in
                                     cell(verdicts[photo.id] ?? PassPhoto(photo: photo))
@@ -435,6 +431,9 @@ struct ReviewScreen: View {
             onTap: {
                 focused = true  // keys go to the grid, not the ScrollView's own arrow scrolling
                 let mods = NSEvent.modifierFlags
+                if NSApp.currentEvent?.clickCount == 2, mods.isDisjoint(with: [.shift, .command]) {
+                    return model.doubleTapped(p.id)
+                }
                 model.click(p.id, extend: mods.contains(.shift), toggle: mods.contains(.command))
             }
         )
@@ -516,7 +515,6 @@ struct ReviewCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Photo") {
-            // K keeps the whole section in a pass, the selection in Unsure.
             Button(model?.keepKeyLabel ?? Decision.keep.label) { Task { await model?.keepKey() } }
                 .keyboardShortcut("k", modifiers: [])
                 .accessibilityIdentifier("mark-keep")
@@ -558,9 +556,6 @@ struct ReviewCommands: Commands {
             Button(model?.aspectToggleLabel ?? "Show Whole Photos") { model?.aspectFit.toggle() }
                 .disabled(model == nil)
             Divider()
-            Button(ReviewModel.onlyDeleteLabel) { model?.onlyDelete.toggle() }
-                .keyboardShortcut("d", modifiers: [.command, .option])
-                .disabled(model?.canFilter != true)
             Button("Next Section") { model?.moveSection(by: 1) }
                 .keyboardShortcut(.downArrow, modifiers: .option)
                 .disabled(model?.canMoveSection != true)

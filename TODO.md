@@ -21,6 +21,7 @@ Not pursuing:
 - **Date range.** The Keep album hides reviewed photos, so a rerun shows only new ones.
 - **Side-by-side compare in a group.** ←/→ in the preview flips between frames.
 - **Anything sorted by size, or "you can recover N GB".** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key.
+- **Show Only Remove.** Removed 2026-12-02: switching the grid to its empty state crashed 0.12.1 in AppKit's constraint update. Each section header counts its Keeps and Removes instead.
 - **Streaks, widgets, reminders, swiping, video compression, Live Photo → still.** Phone retention features; compression and conversion re-import through PhotoKit and lose metadata.
 
 ## Packaging and CI
@@ -45,8 +46,9 @@ Say on every page: macOS 15 or later; Screenshots and Paperwork verdicts need ma
 
 ## UX
 
-Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply to Photos… keeps "Apply" (it deletes and files Keeps); Delete in Photos… keeps "delete" (it only deletes).
+Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores (blurry, dark or accidental), and fits the one-word tabs. "Candidate" stays in code and developer docs: a photo a pass may suggest, never shown in the UI. Apply keeps "Apply" (it deletes and files Keeps); Delete in Photos… keeps "delete" (it only deletes). Decided 2026-12-02: the tab of accepted photos is "Apply to Photos"; its button reads "Apply to Photos…", the same name, with no count; the dialog gives the count. Decided 2026-12-03: "Apply N Accepted…" was tried and dropped, because it didn't match the tab, and the count on the button read as the open pass's.
 
+- [ ] **Check #34 in the app** before it leaves draft: Apply to Photos… in the toolbar, Skip beside Accept, "Still working" in an empty pass, a double-click switching Keep and Remove.
 - [ ] **Import screenshot**, when a page needs one: from a sample folder with a neutral path (the demo's is under `.build/`).
 - [ ] **Delete in Photos… re-checks Delete Me albums.** `Cleanup.delete` uses album membership from launch, so a photo moved out of a Delete Me album in Photos since then is still deleted (it is in the list and the macOS prompt). Needs a `PhotoLibrary` method that fetches the current members of the waiting albums, plus its fake.
 
@@ -60,7 +62,7 @@ Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not
 - [ ] **Richer "Why this photo?":** reasons as a checklist (eyes open, largest face, screenshot, not in an album, not edited), for Remove marks too, not only the ★.
 - [ ] **Insights:** name a section by its story ("17 near-identical photos from one trip", "24 screenshots of directions or receipts") with Foundation Models.
 
-- [ ] **Sidebar holds only cleanup queues:** move Export and Import out of Transfer into the File menu (Export…, Import Folder…). Keep the Apply dialog's not-exported warning and a way to Export from it. Later, weigh folding Not in Photos Yet into the Apply dialog.
+- [ ] **Sidebar holds only cleanup queues:** move Export and Import out of Transfer into the File menu (Export…, Import Folder…). Keep the Apply dialog's not-exported warning and a way to Export from it. Later, weigh folding Apply to Photos into the Apply dialog.
 
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
 

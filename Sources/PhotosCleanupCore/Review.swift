@@ -155,21 +155,6 @@ public final class ReviewModel {
 
     public var best: Set<String> { Set(groups.map(\.best)) }
 
-    /// Show only photos marked Remove. Off on every view change.
-    public var onlyDelete = false { didSet { pruneSelection() } }
-    public static let onlyDeleteLabel = "Show Only Remove"
-    public var canFilter: Bool { canMark }
-
-    private func shown(_ id: String) -> Bool { !onlyDelete || decisions[id] == .delete }
-    /// `photos` under the filter: what the grid shows.
-    public var shownPhotos: [PassPhoto] { photos.filter { shown($0.id) } }
-    /// `groups` under the filter, empty groups dropped.
-    public var shownGroups: [BurstGroup] {
-        guard onlyDelete else { return groups }
-        return groups.map { BurstGroup(photos: $0.photos.filter { shown($0.id) }, best: $0.best) }
-            .filter { !$0.photos.isEmpty }
-    }
-
     /// Vision's pick of a group, shown with a star in the grouped passes only.
     public func isBest(_ id: String) -> Bool {
         isGrouped && groups.contains { (starred[$0.best] ?? $0.best) == id }
@@ -196,7 +181,7 @@ public final class ReviewModel {
         switch view {
         case .deleted: deleted
         case .pending: pendingGroups.flatMap(\.photos)
-        default: shownPhotos.map(\.photo)
+        default: photos.map(\.photo)
         }
     }
 
@@ -215,7 +200,7 @@ public final class ReviewModel {
                 "Photos you accepted as Unsure (?) in a pass. Keep (K) or Remove (⌫) them here, then accept."
             ),
             (
-                .pending, "Not in Photos Yet",
+                .pending, "Apply to Photos",
                 "Photos you accepted. Apply to Photos… deletes the Remove ones after macOS asks, and adds the rest to “\(Passes.keepAlbum)”."
             ),
             (.deleted, "In Delete Me Albums", "Photos an earlier version left in a Delete Me album. Delete them here."),
@@ -272,11 +257,7 @@ public final class ReviewModel {
                 case .export: export.destination == nil ? nil : export.pending
                 case .importFolders: importScans.values.map(\.newCount).reduce(0, +)
                 }
-            // A pass waiting on a job shows how far it is: Vision first, then the verdicts. One per row.
-            let job: JobProgress? = t.view.passKey.flatMap { k in
-                if Self.visionPasses.contains(k) && n == nil && vision.pending > 0 { return vision }
-                return verdictPasses.contains(k) && verdictJob.pending > 0 ? verdictJob : nil
-            }
+            let job = t.view.passKey.flatMap(job)
             let showsZero = t.view == .unsure || t.view.passKey != nil
             return SidebarItem(
                 view: t.view, title: t.title,
@@ -332,6 +313,12 @@ public final class ReviewModel {
         return "\(what): \((j.total - j.pending).formatted()) of \(j.total.formatted())"
     }
 
+    /// The job a pass waits on: Vision first, then the verdicts.
+    func job(_ pass: String) -> JobProgress? {
+        if Self.visionPasses.contains(pass) && (counts[pass] ?? nil) == nil && vision.pending > 0 { return vision }
+        return verdictPasses.contains(pass) && verdictJob.pending > 0 ? verdictJob : nil
+    }
+
     /// Vision or the verdicts still have photos to go: the sidebar keeps polling so its rings move.
     public var jobsRunning: Bool { vision.pending > 0 || verdictJob.pending > 0 }
 
@@ -361,17 +348,20 @@ public final class ReviewModel {
     public var showsEmptyState: Bool {
         guard !loading else { return false }
         if inPass { return currentGroup == nil }
-        return (onlyDelete || view == .pending || view == .unsure) && displayed.isEmpty
+        return (view == .pending || view == .unsure) && displayed.isEmpty
     }
     public var emptyStateLabel: String {
-        if onlyDelete { return "Nothing marked Remove." }
         if view == .pending { return Self.nothingPending }
         if cleanupComplete { return Self.completeLabel }
         if view == .unsure { return Self.nothingUnsure }
+        if let j = view.passKey.flatMap(job) {
+            return "Still working. \(Self.jobLabel(j)). Photos appear here as they're checked."
+        }
         return Self.emptyState
     }
+    public var emptyStateIcon: String { view.passKey.flatMap(job) == nil ? "checkmark.circle" : "hourglass" }
     public static let nothingPending =
-        "Nothing here. Accept photos in a pass; they wait here until Apply to Photos…."
+        "Nothing here. Accept photos in a pass; they wait here until you click Apply to Photos…."
     public static let emptyState = "Nothing left to review. Photos you kept or deleted before are hidden."
     public static let nothingUnsure = "Nothing is Unsure. Photos you accept as Unsure (?) in a pass wait here."
     public static let completeLabel = "Cleanup complete. Every pass and Unsure are empty."
@@ -384,19 +374,19 @@ public final class ReviewModel {
 
     /// Window title: the sidebar item's title.
     public var windowTitle: String { Self.tabs.first { $0.view == view }?.title ?? "" }
-    /// Window subtitle: "N in Delete Me albums" and the like. A pass and Unsure show their counts in the
-    /// header above the grid instead, beside the buttons the counts are about.
-    public var windowSubtitle: String { loading ? "Loading…" : showsHeader ? "" : summary }
-    /// The header above the grid: counts, the caption, and in a pass Keep All and Accept.
+    /// Window subtitle: the view's counts, "7 photos · keeping 4 · removing 3" in a pass. Not in the
+    /// header, where they would read as the section's.
+    public var windowSubtitle: String { loading ? "Loading…" : summary }
+    /// The header above the grid: the caption, and in a pass Skip and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
-    /// Apply counts what waits in Not in Photos Yet; beside the Delete Me albums that number reads as theirs.
-    public var showsApply: Bool { !pending.isEmpty && view != .deleted }
+    /// Apply sits only on Apply to Photos, beside what it applies; in a pass its count read as the pass's.
+    public var showsApply: Bool { !pending.isEmpty && view == .pending }
     /// Delete in Photos can run now: the To be deleted view, not empty.
     public var canDeleteInPhotos: Bool { view == .deleted && !loading && !deleting && !deleted.isEmpty }
     public var inspectorToggleLabel: String { showsInspector ? "Hide Info" : "Show Info" }
-    public static let keepAllLabel = "Keep All"
-    public static let focusNote = "Nothing is deleted until you confirm in Apply to Photos…"
+    public static let skipLabel = "Skip"
+    public static let focusNote = "Nothing is deleted until you click Apply to Photos…"
     public static let safetyNote = "\(focusNote) Deleted photos stay in Recently Deleted for 30 days."
     public static let deleteMeBadge = "✗ Delete Me"
     public static let bestBadge = "★ Best shot"
@@ -415,7 +405,6 @@ public final class ReviewModel {
         inRun = false
         status = nil
         previewing = false
-        onlyDelete = false
         if canMark { savedMarks[view] = decisions.filter { touched.contains($0.key) } }
         if isGrouped { savedStars[view] = starred }
         if v == .export || v == .importFolders || v == .overview {
@@ -504,7 +493,7 @@ public final class ReviewModel {
     public func refresh() async {
         await syncHeld()
         guard let key = view.passKey, let r = try? await cleanup.pass(key), view.passKey == key else { return }
-        let onScreen = Set(currentGroup.map(full)?.photos.map(\.id) ?? [])
+        let onScreen = Set(currentGroup?.photos.map(\.id) ?? [])
         scores = r.scores
         faces = r.faces
         if Passes.grouped.contains(key) {  // groups change as more photos are analysed: take them wholesale
@@ -616,29 +605,18 @@ public final class ReviewModel {
         !selected.isEmpty && selected.allSatisfy { decisions[$0] == .delete } ? .keep : .delete
     }
 
-    /// K: in a pass, keeps the whole section and accepts it; in Unsure, marks the selection Keep.
-    public var keepKeyLabel: String { inPass ? Self.keepAllLabel : Decision.keep.label }
-    public var canKeepKey: Bool { inPass ? canConfirm : canMark }
+    /// K: marks the selection Keep.
+    public var keepKeyLabel: String { Decision.keep.label }
+    public var canKeepKey: Bool { canMark }
     public func keepKey() async {
         guard canKeepKey else { return }
-        if inPass { return await keepAll() }
         markSelection(.keep)
     }
 
-    /// Marks the selected photos; only a pass and Unsure have marks. The selection stays on the photo, unless a filter hides it.
+    /// Marks the selected photos; only a pass and Unsure have marks. The selection stays on the photo.
     public func markSelection(_ d: Decision) {
         guard canMark else { return }
-        let one = selected.count == 1
-        let before = order
-        let at = anchor.flatMap { before.firstIndex(of: $0) }
         mark(selected, d)
-        guard one, let at else { return pruneSelection() }
-        let ids = order
-        if let a = anchor, ids.contains(a) { return }  // the selection stays: arrows move it
-        // The filter hid the photo: select the one that took its place.
-        guard !ids.isEmpty else { return clearSelection() }
-        selected = [ids[min(at, ids.count - 1)]]
-        anchor = ids[min(at, ids.count - 1)]
     }
 
     // MARK: Selection
@@ -659,6 +637,14 @@ public final class ReviewModel {
             selected = [id]
             anchor = id
         }
+    }
+
+    /// A double-click: selects `id` alone. In Bursts and Similar it picks the photo as best; elsewhere it
+    /// toggles it between Keep and Remove, as ⌫ does.
+    public func doubleTapped(_ id: String) {
+        click(id)
+        if isGrouped { return pickBest(id) }
+        markSelection(toggled)
     }
 
     /// Space: opens the preview of the anchor photo, or closes it. Needs exactly one selected photo.
@@ -861,7 +847,7 @@ public final class ReviewModel {
 
     /// ⌥↓ / ⌥↑: selects the first photo of the next or previous section (a group in Bursts and Similar, else a month).
     public func moveSection(by delta: Int) {
-        let gs = shownGroups
+        let gs = groups
         guard hasSections, !gs.isEmpty else { return }
         let at = anchor.flatMap { a in gs.firstIndex { $0.photos.contains { $0.id == a } } }
         let i = at.map { min(gs.count - 1, max(0, $0 + delta)) } ?? (delta > 0 ? 0 : gs.count - 1)
@@ -995,12 +981,12 @@ public final class ReviewModel {
         }
     }
 
-    /// A pending photo's section in Not in Photos Yet: "Bursts: Delete", "Bursts: Keep".
+    /// A pending photo's section in Apply to Photos: "Bursts: Delete", "Bursts: Keep".
     public func section(_ p: Pending) -> String {
         "\(Passes.title(p.pass) ?? Passes.allTitle): \(p.keep ? Decision.keep.label : "Delete")"
     }
 
-    /// Not in Photos Yet, one section per pass and mark. Newest photo first.
+    /// Apply to Photos, one section per pass and mark. Newest photo first.
     public var pendingGroups: [BurstGroup] {
         Dictionary(grouping: pending.keys) { section(pending[$0]!) }
             .map { name, ids in
@@ -1048,7 +1034,7 @@ public final class ReviewModel {
 
     public var canApply: Bool { !pending.isEmpty && !loading && !committing }
     public var applyButtonLabel: String {
-        committing ? "Applying…" : "Apply \(pending.count.formatted()) to Photos…"
+        committing ? "Applying…" : "Apply to Photos…"
     }
     /// The "Apply to Photos?" dialog is open.
     public var confirmingApply = false
@@ -1064,6 +1050,23 @@ public final class ReviewModel {
     }
 
     public static let sendBackLabel = "Send Back to Review"
+    public static let cancelAllLabel = "Cancel…"
+    /// Cancel… on Apply to Photos: every accepted photo, whatever is selected.
+    public var canCancelAll: Bool { !pending.isEmpty && !committing }
+    /// The Cancel… confirmation is open.
+    public var confirmingCancelAll = false
+    public var cancelAllTitle: String { "Cancel \(Self.photos(pending.count)) accepted?" }
+    public static let cancelAllNote = "They go back to their passes, unmarked. Nothing changes in Photos."
+    public func askCancelAll() {
+        confirmingCancelAll = canCancelAll
+    }
+    /// Every pending photo goes back to its pass, unmarked; one undo restores them.
+    public func cancelAll() {
+        guard canCancelAll else { return }
+        let before = snapshot
+        pending = [:]
+        changed(before, name: "Cancel Accepted")
+    }
     public var canSendBack: Bool { view == .pending && !selected.isEmpty && !committing }
 
     /// Pending photos the user changed their mind about: back to their pass, unmarked.
@@ -1146,7 +1149,7 @@ extension ReviewModel {
     /// The anchor's section, or the first one to review: where Return, K and 1–9 act, and in a pass the
     /// one section on screen.
     public var currentGroup: BurstGroup? {
-        let gs = shownGroups
+        let gs = groups
         return anchor.flatMap { a in gs.first { $0.photos.contains { $0.id == a } } }
             ?? gs.first
     }
@@ -1154,7 +1157,7 @@ extension ReviewModel {
     /// "Burst 12 of 847" above a pass's section: where the section on screen is among those left.
     public var focusPosition: String? {
         guard inPass, let g = currentGroup else { return nil }
-        let gs = shownGroups
+        let gs = groups
         let unit =
             switch view.passKey {
             case "bursts": "Burst"
@@ -1190,18 +1193,21 @@ extension ReviewModel {
     /// Return, or a section's Accept button: files the section as marked, then selects the next one.
     public func confirm(_ section: BurstGroup? = nil) async {
         guard canConfirm, let g = section ?? currentGroup else { return }
-        await confirm(full(g), name: Self.confirmLabel)
+        await confirm(g, name: Self.confirmLabel)
     }
 
-    /// K in a pass: every photo of the current section is kept, then accepted. One undo takes back both.
-    public func keepAll() async {
-        guard inPass, canConfirm, let g = currentGroup.map(full) else { return }
-        let before = snapshot
-        for p in g.photos {
-            decisions[p.id] = .keep
-            touched.insert(p.id)
-        }
-        await confirm(g, name: Self.keepAllLabel, undoTo: before)
+    /// Skip in a pass: the next section comes on screen, or after the last one the next pass. What is
+    /// skipped stays in the pass, not accepted.
+    public var canSkip: Bool { inPass && (!onLastSection || nextToReview != nil) }
+    private var onLastSection: Bool { currentGroup.map { $0.best == groups.last?.best } ?? true }
+    public func skip() async {
+        guard canSkip else { return }
+        if onLastSection { return await advance() }
+        guard let g = currentGroup, let i = groups.firstIndex(where: { $0.best == g.best }) else { return }
+        let next = groups[i + 1]
+        sectionJump = (next.best, next.photos[0].id)
+        selected = [next.photos[0].id]
+        anchor = next.photos[0].id
     }
 
     /// A photo's ☆, or a number key: this photo becomes its group's ★ and Keep, the rest Delete. Not confirmed:
@@ -1243,7 +1249,7 @@ extension ReviewModel {
         "Accept this \(sectionUnit)" + (inPass ? "" : ": files its Keep and Remove marks; Unsure photos stay")
             + (isCurrent(g) ? " (Return)" : "")
     }
-    public var keepAllHelp: String { "Keep every photo in this \(sectionUnit), then accept it (K)" }
+    public var skipHelp: String { "Leave this \(sectionUnit) for later and show the next one" }
     public static let pickBestLabel = "Pick as Best"
     public func pickBestHelp(_ id: String) -> String {
         "Pick as best: keep this photo, mark the rest of the group Remove" + (keyNumber(id).map { " (\($0))" } ?? "")
@@ -1260,7 +1266,7 @@ extension ReviewModel {
             status = Self.nothingToConfirm
             return
         }
-        let gs = shownGroups
+        let gs = groups
         let at = gs.firstIndex { $0.best == section.best }
         let next = at.flatMap { $0 + 1 < gs.count ? gs[$0 + 1] : nil }
         let ids = Set(section.photos.map(\.id))
@@ -1276,9 +1282,6 @@ extension ReviewModel {
             anchor = id
         }
     }
-
-    /// The whole section: Show Only Remove hides its Keep photos, and Accept covers them too.
-    private func full(_ g: BurstGroup) -> BurstGroup { groups.first { $0.best == g.best } ?? g }
 }
 
 // MARK: Overview
@@ -1402,19 +1405,22 @@ extension ReviewModel {
 // MARK: Section headers
 
 extension ReviewModel {
-    /// A section header: "October 2026 · 214" for a month, "Q3 2024" or "2024" for a quarter or year; in Bursts and Similar
-    /// "Jan 1, 2024 · keeping 1 · removing 5 similar photos", counted over the whole group.
+    /// A section header: "October 2026 · 214" for a month, "Q3 2024" or "2024" for a quarter or year, then in a pass
+    /// "keeping 200 · removing 14"; in Bursts and Similar
+    /// "Burst on Jan 1, 2024 · keeping 1 · removing 5 similar photos", counted over the whole group.
     public func header(_ g: BurstGroup, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         if view == .pending { return "\(g.best) · \(g.photos.count.formatted(.number.locale(locale)))" }
         if view == .unsure {
             return "\(Passes.title(g.best) ?? g.best) · \(g.photos.count.formatted(.number.locale(locale)))"
         }
         if isGrouped {
-            let marks = full(g).photos.map { decisions[$0.id] }
+            let marks = g.photos.map { decisions[$0.id] }
             let n = { (d: Decision) in marks.count { $0 == d } }
             let fmt = { (x: Int) in x.formatted(.number.locale(locale)) }
             return [
-                g.dateLabel(locale: locale, timeZone: timeZone), "keeping \(fmt(n(.keep)))",
+                [view.passKey == "similar" ? "Moment" : "Burst", g.dateLabel(locale: locale, timeZone: timeZone)]
+                    .compactMap { $0 }.joined(separator: " on "),
+                "keeping \(fmt(n(.keep)))",
                 n(.delete) > 0 ? "removing \(fmt(n(.delete))) similar \(n(.delete) == 1 ? "photo" : "photos")" : nil,
                 n(.unsure) > 0 ? "\(fmt(n(.unsure))) unsure" : nil,
             ].compactMap { $0 }.joined(separator: " · ")
@@ -1427,7 +1433,14 @@ extension ReviewModel {
             default: base.year().month(.wide)
             }
         let when = g.photos.compactMap(\.date).first.map { $0.formatted(style) } ?? "Unknown date"
-        return "\(when) · \(g.photos.count.formatted(.number.locale(locale)))"
+        let count = "\(when) · \(g.photos.count.formatted(.number.locale(locale)))"
+        guard inPass else { return count }
+        let n = { (d: Decision) in g.photos.count { self.decisions[$0.id] == d } }
+        let fmt = { (x: Int) in x.formatted(.number.locale(locale)) }
+        return [
+            count, "keeping \(fmt(n(.keep)))", "removing \(fmt(n(.delete)))",
+            n(.unsure) > 0 ? "\(fmt(n(.unsure))) unsure" : nil,
+        ].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
