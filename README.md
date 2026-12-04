@@ -267,7 +267,6 @@ How Import decides that a file is already in your library:
 - **Bursts:** frames taken in the same second are told apart by file name.
 - **Live Photos and edits:** a Live Photo's video and an edit's `.aae` file go with their photo.
 - **Exact copies** in the folder count as copies of the first one.
-- **Delete Me:** photos in a Delete Me album count as not in your library.
 
 `Already in Photos/manifest.tsv` records which library photo each file in `Already in Photos` stands for.
 Check Again keeps that decision while the photo is in your library, so files do not move back and forth.

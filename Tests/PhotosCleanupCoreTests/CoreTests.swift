@@ -50,14 +50,13 @@ import Testing
     let photos = [
         Photo(uuid: "plain"), Photo(uuid: "mine", albums: ["Trip to Goa"]),
         Photo(uuid: "fav", favorite: true, albums: ["Trip to Goa"]),
-        Photo(uuid: "filed", albums: ["Trip to Goa", "Paperwork - Delete Me"]),
         Photo(uuid: "kept", albums: ["Trip to Goa", Passes.keepAlbum]),
     ]
     let ignore = loadIgnoreAlbums(dir: tempDir())
     #expect(candidatePhotos(photos, ignoring: ignore).map(\.uuid) == ["plain"])
     #expect(
         candidatePhotos(photos, ignoring: ignore, keepAlbumPhotos: false).map(\.uuid) == [
-            "plain", "mine", "filed", "kept",
+            "plain", "mine", "kept",
         ])
     let (on, _) = try await makeCleanup(photos)
     #expect(Set(try await on.candidates("paperwork").map(\.uuid)) == ["plain"])
@@ -88,7 +87,6 @@ import Testing
 
 @MainActor @Test func everyPassHasOneName() {
     for (key, title) in Passes.all {
-        #expect(Passes.waitingAlbum(in: ["\(title) - Delete Me"]) == "\(title) - Delete Me")
         #expect(Passes.about[key]?.isEmpty == false, "\(key) needs a tooltip")
         #expect(Passes.captions[key]?.isEmpty == false, "\(key) needs a caption")
     }
@@ -223,12 +221,10 @@ private func atHours(_ hours: KeyValuePairs<String, Double>) -> [Photo] {
     #expect(Set(try await c.pass("low-quality", threshold: 0.6).photos.map(\.photo.uuid)) == ["a", "b", "edge"])
 }
 
-@Test func passesSkipPhotosAlreadyFiled() async throws {
+@Test func passesSkipKeptPhotos() async throws {
     let photos = [
         Photo(uuid: "a", screenshot: true),
-        Photo(uuid: "b", screenshot: true, albums: ["Screenshots - Delete Me"]),
         Photo(uuid: "c", screenshot: true, albums: [Passes.keepAlbum]),
-        Photo(uuid: "d", screenshot: true, albums: ["Low Quality - Delete Me"]),  // another pass's album
     ]
     let (c, _) = try await makeCleanup(photos, judge: FakeJudge(off: "off"), keepAlbumPhotos: false)
     #expect(Set(try await c.pass("screenshots").photos.map(\.photo.uuid)) == ["a"])
@@ -429,22 +425,6 @@ private func decisionRows(_ dir: URL) -> Set<String> {
         ])
 }
 
-@Test func deleteLogsEachDeleteMePhotoAndACancelLogsNothing() async throws {
-    let photos = [
-        Photo(uuid: "s", albums: ["Screenshots - Delete Me"]), Photo(uuid: "l", albums: ["Bursts - Delete Me"]),
-        Photo(uuid: "n"),
-    ]
-    let dir = tempDir()
-    let (c, lib) = try await makeCleanup(photos, judge: FakeJudge(off: "off"), cacheDir: dir)
-    lib.leftWaiting.withLock { $0 = ["l"] }  // moved out of Delete Me in Photos: never deleted, never logged
-    lib.cancelsDelete.withLock { $0 = true }
-    #expect(try await c.delete(["s", "l", "n"]).deleted.isEmpty)
-    #expect(decisionRows(dir).isEmpty)
-    lib.cancelsDelete.withLock { $0 = false }
-    #expect(try await c.delete(["s", "n"]).deleted == ["s"])
-    #expect(decisionRows(dir) == ["- s delete -"])
-}
-
 @Test func theDecisionsLogMovesOutOfTheCacheFolder() async throws {
     let (cache, logs) = (tempDir(), tempDir())
     let old = cache.appendingPathComponent(Cleanup.decisionsLog)
@@ -505,19 +485,11 @@ private func decisionRows(_ dir: URL) -> Set<String> {
     #expect(try await c.pass("similar").groups.isEmpty)
 }
 
-@Test func allDeleteMeCountsAsWaitingAndEveryPassSkipsIt() async throws {
-    #expect(Passes.waitingAlbum(in: ["Trip", "All - Delete Me"]) == "All - Delete Me")
-    let filed = Photo(uuid: "a", screenshot: true, albums: ["All - Delete Me"])
-    let other = Photo(uuid: "b", screenshot: true)
-    let (c, _) = try await makeCleanup([filed, other], judge: FakeJudge(off: "off"), keepAlbumPhotos: false)
-    for kind in ["screenshots", "bursts"] {
-        #expect(try await c.candidates(kind).map(\.uuid).filter { $0 == "a" }.isEmpty)
-    }
-    #expect(try await c.pass("screenshots").photos.map(\.photo.uuid) == ["b"])
-    let plain = [Photo(uuid: "a", albums: ["All - Delete Me"]), Photo(uuid: "b")]
-    let (d, _) = try await makeCleanup(plain, keepAlbumPhotos: false)
-    #expect(try await d.candidates("low-quality").map(\.uuid) == ["b"])
-    #expect(try await d.candidates("paperwork").map(\.uuid) == ["b"])
+@Test func aPhotoInAnOldDeleteMeAlbumIsACandidate() async throws {
+    let titles = Passes.all.map(\.title) + [Passes.allTitle]
+    let filed = titles.map { Photo(uuid: $0, screenshot: true, albums: ["\($0) - Delete Me"]) }
+    let (c, _) = try await makeCleanup(filed, judge: FakeJudge(off: "off"))  // albums protect photos: the default
+    #expect(Set(try await c.pass("screenshots").photos.map(\.photo.uuid)) == Set(titles))
 }
 
 @Test func aKeepInOnePassHidesThePhotoFromEveryPass() async throws {

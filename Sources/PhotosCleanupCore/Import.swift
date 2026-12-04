@@ -357,7 +357,7 @@ public actor Importer {
         let index = LibraryIndex(shots.map { ($0.id, $0.date, $0.width, $0.height) })
         let bySize = Dictionary(grouping: shots) { [max($0.width, $0.height), min($0.width, $0.height)] }
         let bySecond = Dictionary(grouping: shots) { LibraryIndex.seconds($0.date) }
-        // A recorded decision holds while its photo is in the library (importIndex leaves out Delete Me).
+        // A recorded decision holds while its photo is in the library.
         let present = Set(shots.map(\.id))
         let recorded = ImportScan.readManifest(root)
         let sticky = recorded.filter { present.contains($0.value) }

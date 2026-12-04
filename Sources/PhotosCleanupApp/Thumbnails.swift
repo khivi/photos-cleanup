@@ -140,7 +140,6 @@ struct PhotoCell: View {
     enum Mark {
         case none
         case decision(Decision)
-        case deleteMe
     }
 
     let photo: PassPhoto
@@ -165,7 +164,7 @@ struct PhotoCell: View {
 
     private var dim: Bool {
         switch mark {
-        case .deleteMe, .decision(.delete): true
+        case .decision(.delete): true
         default: false
         }
     }
@@ -201,11 +200,7 @@ struct PhotoCell: View {
                 if !compact, let d = photo.photo.durationLabel { pill(Text(d).font(.caption2.monospacedDigit())) }
             }
             .overlay(alignment: .bottomLeading) {
-                if compact {
-                    EmptyView()
-                } else if case .decision = mark, let v = photo.verdict {
-                    pill(Text(v.kind).font(.caption2))
-                } else if let t = photo.photo.kindTag {
+                if !compact, let t = photo.photo.kindTag {
                     pill(Text(t).font(.caption2))
                 }
             }
@@ -239,7 +234,6 @@ struct PhotoCell: View {
     @ViewBuilder private var badge: some View {
         switch mark {
         case .none: EmptyView()
-        case .deleteMe: label(ReviewModel.deleteMeBadge, .red)
         case .decision(.delete): if !compact { label(Decision.delete.badge, .gray.opacity(0.8)) }
         case .decision(.keep): EmptyView()  // Keep is the default: not marked
         case .decision(.unsure): label(compact ? "?" : Decision.unsure.badge, .gray)
@@ -278,8 +272,7 @@ struct PhotoPreview: View {
                         if let badge = preview.badge {
                             chip(
                                 badge,
-                                badge == Decision.keep.badge
-                                    ? .green : badge == ReviewModel.deleteMeBadge ? .red : .gray)
+                                badge == Decision.keep.badge ? .green : .gray)
                         }
                         if preview.best { Image(systemName: "star.fill").foregroundStyle(.yellow) }
                     }

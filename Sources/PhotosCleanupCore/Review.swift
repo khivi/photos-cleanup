@@ -5,7 +5,6 @@ public enum ReviewView: Hashable, Sendable {
     case overview  // what's left to review, per pass
     case pass(String)  // a key from `Passes.all`
     case unsure  // photos accepted as Unsure in a pass, by pass
-    case deleted  // photos waiting in Delete Me albums
     case export  // the backup to a folder or disk
     case importFolders  // old photo folders sorted against the library
     case pending  // confirmed photos not yet applied to Photos
@@ -33,8 +32,8 @@ public enum Decision: Sendable, Equatable {
     }
 }
 
-/// The review screen's state over a `Cleanup`: the current view, per-photo decisions, commits and
-/// the "In Delete Me Albums" list. No timers: the view calls `refresh()` while `progress.pending > 0`.
+/// The review screen's state over a `Cleanup`: the current view, per-photo decisions and commits.
+/// No timers: the view calls `refresh()` while `progress.pending > 0`.
 @MainActor @Observable
 public final class ReviewModel {
     public private(set) var view = ReviewView.overview
@@ -60,14 +59,8 @@ public final class ReviewModel {
     public private(set) var unsure: [String: String]
     /// Every photo by uuid, read when Pending opens: it lists photos from every pass.
     private var library: [String: Photo] = [:]
-    /// Photos an earlier version left in a Delete Me album, read when the library loads.
-    public private(set) var deleted: [Photo] = []
-    /// The Delete Me album each photo in `deleted` is in.
-    public private(set) var deletedAlbum: [String: String] = [:]
     public private(set) var progress = JobProgress()
     public private(set) var export = ExportStatus()
-    /// Photos in `deleted` the export doesn't hold: Delete in Photos would lose them.
-    public private(set) var deletedNotExported = 0
     private var importBookmarks: [FolderBookmark] = []
     private var exportBookmark: FolderBookmark?
     public var importFolders: [URL] { importBookmarks.map(\.url) }
@@ -101,7 +94,6 @@ public final class ReviewModel {
     var verdictPasses: Set<String> = []
     public private(set) var loading = false
     public private(set) var committing = false
-    public private(set) var deleting = false
     public private(set) var status: String?
     public private(set) var error: String?
     public var verdictsOff: String? { cleanup.verdictsOff }
@@ -178,10 +170,9 @@ public final class ReviewModel {
 
     public func decision(_ uuid: String) -> Decision? { decisions[uuid] }
 
-    /// Photos to show: the To be deleted list, or the loaded ones.
+    /// Photos to show: Apply to Photos' list, or the loaded ones.
     public var displayed: [Photo] {
         switch view {
-        case .deleted: deleted
         case .pending: pendingGroups.flatMap(\.photos)
         default: photos.map(\.photo)
         }
@@ -205,7 +196,6 @@ public final class ReviewModel {
                 .pending, "Apply to Photos",
                 "Photos you accepted. Apply to Photos… deletes the Remove ones after macOS asks, and adds the rest to “\(Passes.keepAlbum)”."
             ),
-            (.deleted, "In Delete Me Albums", "Photos an earlier version left in a Delete Me album. Delete them here."),
             (
                 .export, "Export",
                 "Copies every photo and video to a folder or disk. Each run copies only what’s new or changed."
@@ -232,7 +222,7 @@ public final class ReviewModel {
         .overview: "checklist", .unsure: "questionmark.circle", .pass("screenshots"): "camera.viewfinder",
         .pass("paperwork"): "doc.text", .pass("bursts"): "square.stack.3d.down.right",
         .pass("similar"): "square.on.square", .pass("low-quality"): "camera.metering.unknown",
-        .pass("videos"): "video", .deleted: "trash", .pending: "tray.full", .export: "square.and.arrow.up",
+        .pass("videos"): "video", .pending: "tray.full", .export: "square.and.arrow.up",
         .importFolders: "square.and.arrow.down",
     ]
 
@@ -255,7 +245,7 @@ public final class ReviewModel {
         public var id: String { title }
     }
 
-    /// Cleanup (Overview, the passes, Unsure) and Review (Pending, To be deleted), built from `tabs`.
+    /// Cleanup (Overview, the passes, Unsure) and Review (Pending), built from `tabs`.
     /// Export and Import open from the File menu.
     public var sidebar: [SidebarSection] {
         func item(_ t: (view: ReviewView, title: String, help: String)) -> SidebarItem {
@@ -264,7 +254,6 @@ public final class ReviewModel {
                 case .overview: nil
                 case .pass(let k): counts[k] ?? nil
                 case .unsure: unsure.count
-                case .deleted: deleted.count
                 case .pending: pending.count
                 case .export, .importFolders: nil
                 }
@@ -281,15 +270,14 @@ public final class ReviewModel {
         func items(_ keep: (ReviewView) -> Bool) -> [SidebarItem] { Self.tabs.filter { keep($0.view) }.map(item) }
         return [
             SidebarSection(title: "Cleanup", items: items { $0.passKey != nil || $0 == .unsure || $0 == .overview }),
-            SidebarSection(title: "Review", items: items { $0 == .pending || ($0 == .deleted && !deleted.isEmpty) }),
+            SidebarSection(title: "Review", items: items { $0 == .pending }),
         ]
     }
 
     public var inPass: Bool { view.passKey != nil }
 
-    /// "41 photos · keeping 29 · removing 12", "N photos" or "N in Delete Me albums".
+    /// "41 photos · keeping 29 · removing 12" or "N photos".
     public var summary: String {
-        if view == .deleted { return "\(deleted.count.formatted()) in Delete Me albums" }
         if view == .pending { return "\(pending.count.formatted()) to apply to Photos" }
         if view == .overview { return overviewHeadline }
         let unsure = photos.count { decisions[$0.id] == .unsure }
@@ -336,21 +324,7 @@ public final class ReviewModel {
             "\(view.passKey.map(Passes.grouped.contains) == true ? "Similarity check unavailable" : "AI verdicts unavailable"): \(e)"
     }
 
-    public var banner: String? {
-        guard view == .deleted else { return status }
-        if let status { return status }
-        let albums = Dictionary(grouping: deleted.compactMap { deletedAlbum[$0.id] }, by: { $0 })
-            .sorted { $0.key < $1.key }
-            .map { "“\($0.key)” (\($0.value.count))" }
-        guard !albums.isEmpty else { return "Nothing is waiting in a Delete Me album." }
-        let unexported =
-            deletedNotExported == 0
-            ? ""
-            : " \(deletedNotExported) of them \(deletedNotExported == 1 ? "isn’t" : "aren’t") in your export: run Export first to keep a copy."
-        return
-            "Nothing is deleted yet. Delete in Photos… deletes every photo in \(albums.joined(separator: ", ")) after macOS asks you to confirm. Photos keeps them in Recently Deleted for 30 days."
-            + unexported
-    }
+    public var banner: String? { status }
 
     /// A pass shows one section at a time; with none left to show, the empty state.
     public var showsEmptyState: Bool {
@@ -389,16 +363,12 @@ public final class ReviewModel {
     }
     /// The header above the grid: the caption, and in a pass Skip and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
-    public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
     /// Apply sits only on Apply to Photos, beside what it applies; in a pass its count read as the pass's.
     public var showsApply: Bool { !pending.isEmpty && view == .pending }
-    /// Delete in Photos can run now: the To be deleted view, not empty.
-    public var canDeleteInPhotos: Bool { view == .deleted && !loading && !deleting && !deleted.isEmpty }
     public var inspectorToggleLabel: String { showsInspector ? "Hide Info" : "Show Info" }
     public static let skipLabel = "Skip"
     public static let focusNote = "Nothing is deleted until you click Apply to Photos…"
     public static let safetyNote = "\(focusNote) Deleted photos stay in Recently Deleted for 30 days."
-    public static let deleteMeBadge = "✗ Delete Me"
     public static let bestBadge = "★ Best shot"
     /// Above the photos beside a group's ★.
     public var othersLabel: String? {
@@ -427,13 +397,6 @@ public final class ReviewModel {
         await syncHeld()
         if v == .pending {
             library = Dictionary(await cleanup.photos.map { ($0.uuid, $0) }, uniquingKeysWith: { a, _ in a })
-            view = v
-            clearSelection()
-            forgetUndo()
-            return
-        }
-        if v == .deleted {
-            await loadWaiting()
             view = v
             clearSelection()
             forgetUndo()
@@ -540,7 +503,7 @@ public final class ReviewModel {
 
     public func refreshCounts() async {
         await refreshPassCounts()
-        await loadWaiting()
+        await pruneUnsure()
     }
 
     /// A pass count Vision or the verdicts will still fill in.
@@ -554,23 +517,14 @@ public final class ReviewModel {
         (verdictJob, verdictPasses) = await cleanup.verdictStatus()
     }
 
-    /// Read once per launch; photos deleted in Photos since then drop out on the next launch, of Unsure too.
-    private func loadWaiting() async {
+    /// Photos deleted in Photos drop out of Unsure.
+    private func pruneUnsure() async {
         let all = await cleanup.photos
         let ids = Set(all.map(\.uuid))
         if unsure.keys.contains(where: { !ids.contains($0) }) {
             unsure = unsure.filter { ids.contains($0.key) }
             saveState()
         }
-        deleted = []
-        deletedAlbum = [:]
-        for p in all {
-            if let a = Passes.waitingAlbum(in: p.albums) {
-                deleted.append(p)
-                deletedAlbum[p.id] = a
-            }
-        }
-        deletedNotExported = await exporter?.missing(deleted.map(\.id)) ?? 0
     }
 
     // MARK: Deciding
@@ -689,7 +643,7 @@ public final class ReviewModel {
     public var preview: Preview? {
         guard previewing, let id = anchor else { return nil }
         let verdict = photos.first { $0.id == id }?.verdict
-        let badge: String? = view == .deleted ? Self.deleteMeBadge : decision(id).map(\.badge)
+        let badge = decision(id).map(\.badge)
         return Preview(
             id: id, badge: badge, best: isBest(id), reason: verdict.map { "\($0.kind): \($0.reason)" } ?? scoreLine(id),
             video: displayed.first { $0.id == id }?.isMovie ?? false)
@@ -761,9 +715,7 @@ public final class ReviewModel {
     /// The single selected photo, nil with none or several selected.
     public func inspectorInfo(locale: Locale = .current, timeZone: TimeZone = .current) -> Info? {
         guard selected.count == 1, let id = anchor, selected.contains(id),
-            let p = view == .deleted
-                ? deleted.first(where: { $0.id == id }).map({ PassPhoto(photo: $0) })
-                : photos.first(where: { $0.id == id })
+            let p = photos.first(where: { $0.id == id })
         else { return nil }
         var target: String?
         if let key = origin(id), let d = decisions[id] {
@@ -793,9 +745,7 @@ public final class ReviewModel {
 
     /// What VoiceOver reads for a grid cell: "Video, 0:05, May 3, 2014 at 9:00 AM, marked Remove, ★ best shot, junk: blurry".
     public func accessibilityLabel(_ p: PassPhoto, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
-        let mark =
-            decision(p.id).map { "marked \($0.label)" }
-            ?? (view == .deleted || deletedAlbum[p.id] != nil ? "in Delete Me" : nil)
+        let mark = decision(p.id).map { "marked \($0.label)" }
         return [
             p.photo.kindLabel, p.photo.durationLabel, Self.dateLabel(p.photo, locale: locale, timeZone: timeZone), mark,
             isBest(p.id) ? "★ best shot" : nil, p.verdict.map { "\($0.kind): \($0.reason)" },
@@ -935,37 +885,6 @@ public final class ReviewModel {
         selected.formIntersection(ids)
         if let a = anchor, !ids.contains(a) { anchor = nil }
         if selected.isEmpty { previewing = false }
-    }
-
-    // MARK: Delete
-
-    /// Deletes every photo in the To be deleted list. macOS asks first; a cancel deletes nothing.
-    public func deleteInPhotos() async {
-        guard canDeleteInPhotos else { return }
-        deleting = true
-        status = nil
-        defer { deleting = false }
-        do {
-            let result = try await cleanup.delete(deleted.map(\.id))
-            let gone = Set(result.deleted).union(result.left)
-            guard !gone.isEmpty else { return }
-            deleted.removeAll { gone.contains($0.id) }
-            for id in gone { deletedAlbum[id] = nil }
-            clearSelection()
-            if !result.deleted.isEmpty { forgetUndo() }  // a confirm's undo would bring back deleted photos
-            await loadCounts()
-            deletedNotExported = await exporter?.missing(deleted.map(\.id)) ?? 0
-            let n = result.deleted.count
-            let l = result.left.count
-            status = [
-                n > 0
-                    ? "Deleted \(n) \(n == 1 ? "photo" : "photos"). Photos keeps them in Recently Deleted for 30 days."
-                    : nil,
-                l > 0 ? "\(l) \(l == 1 ? "photo" : "photos") left Delete Me in Photos; not deleted." : nil,
-            ].compactMap { $0 }.joined(separator: " ")
-        } catch {
-            status = "\(error)"
-        }
     }
 
     // MARK: Confirm, Pending and Apply
@@ -1429,15 +1348,12 @@ extension ReviewModel {
     public static let sectionsNote =
         "Long passes split by quarter or year. Change it above a pass, or in Settings (⌘,), Sections."
 
-    /// The other steps waiting: photos to apply, then photos an older version left in Delete Me albums;
-    /// and the Sections setting, once Auto splits a pass coarser than by month.
+    /// The other steps waiting: photos to apply, and the Sections setting, once Auto splits a pass coarser than by month.
     public var overviewNotes: [String] {
         [
             pending.isEmpty
                 ? nil
                 : "\(pending.count.formatted()) accepted, not in Photos yet: Apply to Photos… deletes the Remove ones, after macOS asks, and keeps the rest.",
-            deleted.isEmpty
-                ? nil : "\(deleted.count.formatted()) waiting in Delete Me albums: Delete in Photos… deletes them.",
             autoIsCoarse ? Self.sectionsNote : nil,
         ].compactMap { $0 }
     }
@@ -1556,15 +1472,14 @@ extension BurstGroup {
 // MARK: Export
 
 extension ReviewModel {
-    /// Rereads the library's photo list, then the export's status and the To be deleted count.
+    /// Rereads the library's photo list, then the export's status.
     public func refreshExport() async {
         guard let exporter else { return }
         do { try await exporter.refresh() } catch { self.error = "\(error)" }
         export = await exporter.status
-        deletedNotExported = await exporter.missing(deleted.map(\.id))
     }
 
-    /// One poll tick while the export runs. A finished run rereads the list and the To be deleted count.
+    /// One poll tick while the export runs. A finished run rereads the list.
     public func pollExport() async {
         guard let exporter else { return }
         let wasRunning = export.running
