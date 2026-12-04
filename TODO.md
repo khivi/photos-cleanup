@@ -27,6 +27,7 @@ Not pursuing:
 - **Short sessions (a ~30-photo queue).** Decided 2026-12-03: you can stop after any section and Apply. Accepted photos are saved across a quit; marks that are not accepted are not, so quitting with marks asks first (#37).
 - **Progress stats (photos removed and kept to date).** Decided 2026-12-03: motivation only, like streaks. Totals would also undercount: logs before the release after 0.12.1 held only photos with a verdict.
 - **Places ("from one trip").** Decided 2026-12-03: place names need reverse geocoding, a network call; the app promises none (README, SECURITY.md) and has no network entitlement.
+- **Recent photos ("Added this week").** Decided 2026-12-03: the Overview already counts what is left in each pass, and Keeps leave the passes for the Keep album, so after one full cleanup those counts are the new photos. PhotoKit has no public date-added.
 - **Streaks, widgets, reminders, swiping, video compression, Live Photo → still.** Phone retention features; compression and conversion re-import through PhotoKit and lose metadata.
 
 ## Packaging and CI
@@ -55,7 +56,6 @@ Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores 
 
 Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
 
-- [ ] **Recent photos:** "Added this week: 249 photos, 18 screenshots, 6 blurry". PhotoKit has no public date-added, so this needs creation date or a seen-before list the app keeps.
 - [ ] **Eyes open in "Why this photo?":** "eyes closed" as why a burst frame lost. Not measured today: face quality (`VisionResult.face`) is general and covers only the worst face. Needs a face-landmarks Vision request in `Library.swift`, cached, and a rescan.
 
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
