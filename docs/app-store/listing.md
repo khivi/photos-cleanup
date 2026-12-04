@@ -63,6 +63,12 @@ The Screenshots and Paperwork verdicts need macOS 27 or later with Apple Intelli
 screenshots,receipts,bursts,blurry,similar,duplicates,videos,storage,declutter,backup,export,import
 ```
 
+## What's New in 0.13.0 (4000 max, 834 used)
+
+```text
+Clearer review. The Info panel says why each photo is in a pass, with a check or cross per reason: face quality and Vision score in Bursts and Similar, length in Videos, an edit that kept a photo out of Low Quality. Section headers count what you keep and remove. Double-click a photo to switch it between Keep and Remove; in Bursts and Similar, double-click picks the best shot. Skip moves past a section, and from the last one to the next pass. A menu above each pass changes its section size. Show Only Remove is gone; the section counts replace it. Apply to Photos stays in the toolbar, and quitting with marks you haven't accepted asks first. Delete in Photos checks the Delete Me albums again before deleting. Export and Import moved to the File menu, and Import names each folder it sorts into and says how to finish in Photos.
+```
+
 ## What's New in 0.12.1 (4000 max, 490 used)
 
 ```text
