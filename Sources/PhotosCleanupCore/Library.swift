@@ -16,6 +16,8 @@ public protocol PhotoLibrary: Sendable {
     /// Deletes the photos it finds; macOS asks the user first. Returns how many were deleted:
     /// 0 when the user cancels.
     func delete(uuids: [String]) throws -> Int
+    /// The photos in a Delete Me album now, read fresh: the user may have moved some out in Photos.
+    func waitingMembers() throws -> Set<String>
     /// Every photo and video to back up, hidden ones and every burst frame included.
     func exportable() throws -> [ExportItem]
     /// The photo's original file name without extension, the stem its exported files share; nil if it's gone.
@@ -201,13 +203,18 @@ extension PhotoKitLibrary {
 
     func resources(_ uuid: String) -> [PHAssetResource] { asset(uuid).map(PHAssetResource.assetResources) ?? [] }
 
-    public func importIndex() throws -> [LibraryShot] {
+    public func waitingMembers() throws -> Set<String> {
         try requireAccess()
         var waiting: Set<String> = []
         PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { c, _, _ in
             guard Passes.waitingAlbum(in: [c.localizedTitle ?? ""]) != nil else { return }
             PHAsset.fetchAssets(in: c, options: nil).enumerateObjects { a, _, _ in waiting.insert(Self.uuid(a)) }
         }
+        return waiting
+    }
+
+    public func importIndex() throws -> [LibraryShot] {
+        let waiting = try waitingMembers()
         var out: [LibraryShot] = []
         PHAsset.fetchAssets(with: Self.everyAsset).enumerateObjects { a, _, _ in
             let id = Self.uuid(a)

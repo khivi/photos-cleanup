@@ -144,6 +144,11 @@ public final class DemoLibrary: PhotoLibrary {
         }
     }
 
+    public func waitingMembers() throws -> Set<String> {
+        let albums = state.withLock { $0.albums }
+        return Set(live().map(\.uuid).filter { Passes.waitingAlbum(in: albums[$0] ?? []) != nil })
+    }
+
     public func exportable() throws -> [ExportItem] {
         live().map { ExportItem(uuid: $0.uuid, modified: $0.date?.timeIntervalSince1970 ?? 0, date: $0.date) }
     }

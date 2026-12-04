@@ -487,17 +487,31 @@ public actor Cleanup {
         return Applied(deleted: doomed, kept: kept)
     }
 
-    /// Deletes the photos of `uuids` that sit in a Delete Me album, after macOS confirms; they stay in
-    /// Recently Deleted for 30 days. Returns the uuids deleted: none when the user cancels.
-    public func delete(_ uuids: [String]) async throws -> [String] {
-        let doomed = uuids.filter { byUUID[$0].map { Passes.waitingAlbum(in: $0.albums) != nil } ?? false }
-        guard !doomed.isEmpty else { return [] }
+    /// Deletes the photos of `uuids` that sit in a Delete Me album now, after macOS confirms; they stay in
+    /// Recently Deleted for 30 days. `left`: photos moved out of Delete Me in Photos since launch, never
+    /// deleted. `deleted` is empty when the user cancels.
+    public func delete(_ uuids: [String]) async throws -> (deleted: [String], left: [String]) {
         let library = library
-        let n = try await offload { try library.delete(uuids: doomed) }
-        guard n > 0 else { return [] }
+        let waiting = try await offload { try library.waitingMembers() }
+        let listed = uuids.filter { byUUID[$0].map { Passes.waitingAlbum(in: $0.albums) != nil } ?? false }
+        let left = listed.filter { !waiting.contains($0) }
+        let doomed = listed.filter(waiting.contains)
+        if !left.isEmpty {
+            leaveWaiting(left)
+            generation += 1
+        }
+        guard !doomed.isEmpty, try await offload({ try library.delete(uuids: doomed) }) > 0 else { return ([], left) }
         forget(doomed)
         generation += 1
-        return doomed
+        return (doomed, left)
+    }
+
+    private func leaveWaiting(_ uuids: [String]) {
+        let ids = Set(uuids)
+        for i in photos.indices where ids.contains(photos[i].uuid) {
+            photos[i].albums.removeAll { Passes.waitingAlbum(in: [$0]) != nil }
+            byUUID[photos[i].uuid] = photos[i]
+        }
     }
 
     private func forget(_ uuids: [String]) {
