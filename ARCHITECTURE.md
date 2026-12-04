@@ -60,7 +60,7 @@ The tests fake `PhotoLibrary` and `Judge`, so they need no library and no Apple 
 ## The passes
 
 `Passes.all` gives each pass one key and one title.
-The key names the view and the pass in `decisions.jsonl`. The title is the tab label.
+The key names the view and the pass in the decisions table. The title is the tab label.
 Every pass keeps into one album, `Passes.keepAlbum` ("Photos Cleanup - Keep").
 
 | Pass | Candidates | Signal | Default |
@@ -109,7 +109,7 @@ sequenceDiagram
 2. **Vision analysis.** A background job sends all still photos to `PhotoKitLibrary.vision` in batches of 20. Results go to a disk cache. Bursts, Similar, Low Quality and Paperwork read this cache.
 3. **Verdicts.** The classifier queues the photos with no verdict: Screenshots at launch, Paperwork once Vision is done, ahead of the screenshots still waiting. It renders each as a 1024 px image and asks Foundation Models. Verdicts go to a disk cache. A photo the model refuses is cached and never queued again. Any other failure is retried at the next launch.
 4. **Thumbnails and preview.** The views ask `PHCachingImageManager` directly. Nothing is written to disk. The preview shows the local copy first. If the full photo is only in iCloud, Photos downloads it.
-5. **Accept, then Apply.** A section's Accept moves the section's Keep and Remove photos to Apply to Photos, and its Unsure photos to Unsure (`ReviewModel.unsure`, saved in `unsure`; also held). Apply to Photos is `ReviewModel.pending`, saved in `pending`, and held out of every pass by `Cleanup.hold`. Nothing is written to Photos, so ⌘Z restores the app's state alone. Apply to Photos… shows what it deletes per pass, and how many of those the export lacks. `Cleanup.apply` then deletes every Remove photo in one `PhotoLibrary.delete`, behind one macOS confirmation. If you cancel, nothing changes and everything stays pending. Otherwise it adds the Keeps to "Photos Cleanup - Keep" and logs each photo it deleted or kept in `decisions.jsonl`. Apply is not undoable; Photos keeps deleted photos in Recently Deleted for 30 days. Accepting in Unsure sends each photo on with the pass it came from. A pending photo saved under `all`, from the removed All view, still applies.
+5. **Accept, then Apply.** A section's Accept moves the section's Keep and Remove photos to Apply to Photos, and its Unsure photos to Unsure (`ReviewModel.unsure`, saved in `unsure`; also held). Apply to Photos is `ReviewModel.pending`, saved in `pending`, and held out of every pass by `Cleanup.hold`. Nothing is written to Photos, so ⌘Z restores the app's state alone. Apply to Photos… shows what it deletes per pass, and how many of those the export lacks. `Cleanup.apply` then deletes every Remove photo in one `PhotoLibrary.delete`, behind one macOS confirmation. If you cancel, nothing changes and everything stays pending. Otherwise it adds the Keeps to "Photos Cleanup - Keep" and records each photo it deleted or kept in `decisions.sqlite`. Apply is not undoable; Photos keeps deleted photos in Recently Deleted for 30 days. Accepting in Unsure sends each photo on with the pass it came from. A pending photo saved under `all`, from the removed All view, still applies.
 
 Blocking PhotoKit and Vision calls run off the actor, so the screen never waits behind a batch.
 
@@ -128,7 +128,7 @@ After such a change, rename the constant to force a recompute. Old files stay in
 
 `Application Support/photos-cleanup/albums_ignore` lists albums whose membership doesn't protect a photo.
 
-`Application Support/photos-cleanup/decisions.jsonl` has one line per photo deleted or kept: uuid, decision, time, and the pass when there was one. It is not in Caches because macOS may purge Caches and the log is the only record of what was removed. A log from an older version, in `Caches/photos-cleanup/`, is moved there at launch. Rows from the Screenshots and Paperwork passes also carry the verdict the pass showed (`verdict_kind`, `verdict_keep`), to measure the model's accuracy.
+`Application Support/photos-cleanup/decisions.sqlite` (`DecisionStore`, `Decisions.swift`) has one row per photo deleted or kept: uuid, decision, time, and the pass when there was one. A later decision replaces the photo's row. It is not in Caches because macOS may purge Caches and it is the only record of what was removed. The Overview's Kept and Removed count its rows, since the first one. Rows from the Screenshots and Paperwork passes also carry the verdict the pass showed (`verdict_kind`, `verdict_keep`), to measure the model's accuracy. If the file can't be opened, Apply still works and the Overview leaves out Kept and Removed. The `decisions.jsonl` that older versions wrote is neither read nor moved.
 
 `pending` in the same folder lists accepted photos not yet applied, as `bursts<TAB>uuid<TAB>keep`. `unsure` lists photos accepted as Unsure, as `bursts<TAB>uuid`; a photo no longer in the library drops out at launch.
 

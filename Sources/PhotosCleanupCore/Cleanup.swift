@@ -47,8 +47,10 @@ public actor Cleanup {
     let library: any PhotoLibrary
     let judge: any Judge
     let cacheDir: URL
-    /// Holds `decisionsLog`. Not a cache: macOS may purge Caches, and the log is the only record.
+    /// Holds `decisions`. Not a cache: macOS may purge Caches, and it is the only record.
     let logDir: URL
+    /// nil when its file can't be opened: Apply still works, with no counts to date.
+    let decisions: DecisionStore?
     let ignoreAlbums: Set<String>
     /// False: photos in the user's own albums can be candidates too.
     let keepAlbumPhotos: Bool
@@ -62,7 +64,6 @@ public actor Cleanup {
     // requests change, verdicts when the prompt or kinds change.
     static let visionCache = "vision-38db2b8a.jsonl"
     static let verdictCache = "verdicts-66bf2472.jsonl"
-    static let decisionsLog = "decisions.jsonl"
 
     public private(set) var photos: [Photo] = []  // newest first
     var byUUID: [String: Photo] = [:]
@@ -104,7 +105,7 @@ public actor Cleanup {
         self.judge = judge
         self.cacheDir = cacheDir
         self.logDir = logDir ?? cacheDir
-        if self.logDir != cacheDir { Self.moveDecisionsLog(from: cacheDir, to: self.logDir) }
+        decisions = DecisionStore(dir: self.logDir)
         self.ignoreAlbums = ignoreAlbums
         self.keepAlbumPhotos = keepAlbumPhotos
         self.safeAlbums = safeAlbums
@@ -480,6 +481,14 @@ public actor Cleanup {
         public var kept: [String]
     }
 
+    public struct Totals: Sendable, Equatable {
+        public var library: Int
+        public var kept: Int?
+        public var removed: Int?
+        /// The first decision recorded; nil before any.
+        public var since: Date?
+    }
+
     /// Deletes `delete` after one macOS confirmation (Photos keeps them in Recently Deleted for
     /// 30 days), then files `keep` into `Passes.keepAlbum`. Both map a uuid to its pass. nil when the
     /// user cancels: nothing changes. Photos no longer in the library are skipped, and so are deletes
@@ -508,40 +517,21 @@ public actor Cleanup {
         committed.subtract(gone)
     }
 
-    /// One line per photo deleted or kept, for counts to date. The verdict fields, for the model's
-    /// accuracy, appear only when the photo's pass showed a verdict.
+    /// One row per photo deleted or kept, for counts to date. The verdict fields, for the model's
+    /// accuracy, are set only when the photo's pass showed a verdict.
     func logDecisions(_ decided: [(uuid: String, kind: String?, decision: String)]) {
-        let now = ISO8601DateFormatter().string(from: .now)
-        appendLines(
-            Self.decisionsLog,
-            decided.map { uuid, kind, decision in
-                var row: [String: Any] = ["uuid": uuid, "decision": decision, "ts": now]
-                if let kind {
-                    row["kind"] = kind
-                    if Passes.verdictKinds.contains(kind), let v = passVerdict(kind, verdicts[uuid]) {
-                        row["verdict_kind"] = v.kind
-                        row["verdict_keep"] = v.keep
-                    }
-                }
-                return jsonLine(row)
-            }, in: logDir)
+        let rows = decided.map { uuid, kind, decision in
+            let v = kind.flatMap { k in Passes.verdictKinds.contains(k) ? passVerdict(k, verdicts[uuid]) : nil }
+            return DecisionStore.Row(
+                uuid: uuid, decision: decision, kind: kind, verdictKind: v?.kind, verdictKeep: v?.keep)
+        }
+        if !rows.isEmpty, decisions?.record(rows) != true { print("decisions: \(rows.count) not recorded") }
     }
 
-    /// Moves a decisions log that older versions wrote in the cache folder, appending it to any log
-    /// already in `dir`. On a failed write the old file stays, to be moved on the next launch.
-    static func moveDecisionsLog(from cache: URL, to dir: URL) {
-        let fm = FileManager.default
-        let old = cache.appendingPathComponent(decisionsLog)
-        let new = dir.appendingPathComponent(decisionsLog)
-        guard let data = fm.contents(atPath: old.path) else { return }
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let h = try? FileHandle(forWritingTo: new) {
-            defer { try? h.close() }
-            guard (try? h.seekToEnd()) != nil, (try? h.write(contentsOf: data)) != nil else { return }
-        } else {
-            guard (try? data.write(to: new)) != nil else { return }
-        }
-        try? fm.removeItem(at: old)
+    /// The library's photos, and those Apply kept and removed to date (nil without a decisions file).
+    public func totals() -> Totals {
+        let c = decisions?.counts()
+        return Totals(library: photos.count, kept: c?.kept, removed: c?.removed, since: c?.since)
     }
 
     // MARK: Cache files (JSON lines)

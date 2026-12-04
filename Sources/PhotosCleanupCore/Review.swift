@@ -76,6 +76,10 @@ public final class ReviewModel {
     public private(set) var counts: [String: Int?] = [:]
     /// Auto's period for each pass's photos left, refreshed with `counts`.
     public private(set) var autoPeriods: [String: Period] = [:]
+    /// The Overview's totals; nil until the first count.
+    private var totals: Cleanup.Totals?
+    /// Photos left in the passes, each counted once; nil while a pass is still counting.
+    private var passesLeft: Int?
     /// Settings, Sections: how the passes without groups split. A change regroups the open pass.
     public var period: Period = .auto { didSet { if period != oldValue { regroup() } } }
     /// The header's section-size menu: a pass's own period, over `period`, until the app quits.
@@ -493,6 +497,10 @@ public final class ReviewModel {
     private func loadCounts() async {
         let left = await cleanup.toReview()
         counts = left.mapValues { $0?.count }
+        passesLeft =
+            left.values.contains { $0 == nil }
+            ? nil : Set(left.values.flatMap { ($0 ?? []).map(\.uuid) }).count
+        totals = await cleanup.totals()
         autoPeriods = left.compactMapValues { $0.map { Period.auto.resolved($0.compactMap(\.date)) } }
     }
 
@@ -1340,8 +1348,37 @@ extension ReviewModel {
         if cleanupComplete { return Self.completeLabel }
         let known = overviewRows.compactMap(\.count)
         guard known.count > 1 else { return "Checking your library…" }  // Unsure alone is always known
-        let n = known.reduce(0, +)
+        // Until every pass is counted: the sum, which counts a photo in two passes twice.
+        let n = passesLeft.map { $0 + unsure.count } ?? known.reduce(0, +)
         return "\(n.formatted()) \(n == 1 ? "photo" : "photos") to review"
+    }
+
+    public struct OverviewTotal: Identifiable, Sendable, Equatable {
+        public let id: String
+        public let title: String
+        /// nil while unknown.
+        public let count: Int?
+    }
+
+    /// Photos in the library, kept and removed with Apply to date, and accepted but not applied;
+    /// the headline has what's left.
+    /// Kept and Removed are left out without a decisions file.
+    public var overviewTotals: [OverviewTotal] {
+        guard let totals else { return [] }
+        let applied = totals.kept.map {
+            [
+                OverviewTotal(id: "kept", title: "Kept", count: $0),
+                OverviewTotal(id: "removed", title: "Removed", count: totals.removed),
+            ]
+        }
+        return [OverviewTotal(id: "library", title: "In library", count: totals.library)] + (applied ?? [])
+            + [OverviewTotal(id: "pending", title: "To apply", count: pending.count)]
+    }
+
+    /// "Kept and removed since December 4, 2026", under the totals; nil before the first Apply.
+    public func overviewTotalsNote(locale: Locale = .current) -> String? {
+        guard totals?.kept != nil, let since = totals?.since else { return nil }
+        return "Kept and removed since \(since.formatted(.dateTime.month(.wide).day().year().locale(locale)))"
     }
 
     /// Auto split a pass with photos left by quarter or year.
