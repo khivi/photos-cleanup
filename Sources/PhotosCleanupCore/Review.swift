@@ -210,7 +210,7 @@ public final class ReviewModel {
             ),
             (
                 .importFolders, "Import",
-                "Sorts folders of old photos into Done (already in your library) and Import (to bring into Photos)."
+                "Sorts folders of old photos into Already in Photos and Not in Photos, to import in Photos."
             ),
         ]
 
@@ -244,7 +244,8 @@ public final class ReviewModel {
         public var id: String { title }
     }
 
-    /// Cleanup (Overview, the passes, Unsure), Review (Pending, To be deleted), Transfer (Export, Import), built from `tabs`.
+    /// Cleanup (Overview, the passes, Unsure) and Review (Pending, To be deleted), built from `tabs`.
+    /// Export and Import open from the File menu.
     public var sidebar: [SidebarSection] {
         func item(_ t: (view: ReviewView, title: String, help: String)) -> SidebarItem {
             let n: Int? =
@@ -254,8 +255,7 @@ public final class ReviewModel {
                 case .unsure: unsure.count
                 case .deleted: deleted.count
                 case .pending: pending.count
-                case .export: export.destination == nil ? nil : export.pending
-                case .importFolders: importScans.values.map(\.newCount).reduce(0, +)
+                case .export, .importFolders: nil
                 }
             let job = t.view.passKey.flatMap(job)
             let showsZero = t.view == .unsure || t.view.passKey != nil
@@ -265,13 +265,12 @@ public final class ReviewModel {
                     separator: "\n"),
                 icon: Self.icons[t.view] ?? "photo",
                 badge: n.flatMap { $0 > 0 || showsZero ? $0 : nil },
-                progress: t.view == .export && export.running ? exportFraction : job?.fraction)
+                progress: job?.fraction)
         }
         func items(_ keep: (ReviewView) -> Bool) -> [SidebarItem] { Self.tabs.filter { keep($0.view) }.map(item) }
         return [
             SidebarSection(title: "Cleanup", items: items { $0.passKey != nil || $0 == .unsure || $0 == .overview }),
             SidebarSection(title: "Review", items: items { $0 == .pending || ($0 == .deleted && !deleted.isEmpty) }),
-            SidebarSection(title: "Transfer", items: items { $0 == .export || $0 == .importFolders }),
         ]
     }
 
@@ -281,8 +280,6 @@ public final class ReviewModel {
     public var summary: String {
         if view == .deleted { return "\(deleted.count.formatted()) in Delete Me albums" }
         if view == .pending { return "\(pending.count.formatted()) to apply to Photos" }
-        if view == .export { return exportCountsLabel }
-        if view == .importFolders { return importSummary }
         if view == .overview { return overviewHeadline }
         let unsure = photos.count { decisions[$0.id] == .unsure }
         let n = "\(photos.count.formatted()) \(photos.count == 1 ? "photo" : "photos")"
@@ -375,8 +372,10 @@ public final class ReviewModel {
     /// Window title: the sidebar item's title.
     public var windowTitle: String { Self.tabs.first { $0.view == view }?.title ?? "" }
     /// Window subtitle: the view's counts, "7 photos · keeping 4 · removing 3" in a pass. Not in the
-    /// header, where they would read as the section's.
-    public var windowSubtitle: String { loading ? "Loading…" : summary }
+    /// header, where they would read as the section's. Export and Import show their counts on the screen.
+    public var windowSubtitle: String {
+        loading ? "Loading…" : view == .export || view == .importFolders ? "" : summary
+    }
     /// The header above the grid: the caption, and in a pass Skip and Accept.
     public var showsHeader: Bool { canMark && !loading && !showsEmptyState }
     public var deleteInPhotosLabel: String { deleting ? "Deleting…" : "Delete \(deleted.count.formatted()) in Photos…" }
@@ -1030,6 +1029,9 @@ public final class ReviewModel {
             "\(applyNotExported.formatted()) of them \(applyNotExported == 1 ? "isn’t" : "aren’t") in your export: run Export first to keep a copy."
     }
 
+    /// The Apply dialog offers Export… beside its warning that Photos holds the only copy.
+    public var applyOffersExport: Bool { !pendingDeletes.isEmpty && applyExportWarning != nil }
+
     static func photos(_ n: Int) -> String { "\(n.formatted()) \(n == 1 ? "photo" : "photos")" }
 
     public var canApply: Bool { !pending.isEmpty && !loading && !committing }
@@ -1545,7 +1547,7 @@ extension ReviewModel {
 // MARK: Import
 
 extension ImportScan {
-    /// Photos and videos not in the library: the ones Import/ holds, or will after the sort.
+    /// Photos and videos not in the library: the ones Not in Photos/ holds, or will after the sort.
     public var newCount: Int { rows.count { $0.status.isNew && !Self.isSkipped($0.rel, skip) } }
 }
 
@@ -1605,6 +1607,8 @@ extension ReviewModel {
     }
 
     public var importScan: ImportScan? { importFolder.flatMap { importScans[$0] } }
+    /// Files to move, or new ones still waiting to be imported in Photos.
+    public var canImport: Bool { canSortImport || (importScan?.newCount ?? 0) > 0 }
     public var canSortImport: Bool { importBusy == nil && !(importScan?.moves.isEmpty ?? true) }
     public var canCheckImport: Bool { importBusy == nil && importFolder.map { !isMissing($0) } ?? false }
     public var importChecking: Bool { importBusy != nil && importBusy == importFolder }
@@ -1632,30 +1636,50 @@ extension ReviewModel {
     }
 
     /// Each status with files in the scan, in `ImportStatus` order: ("in library", 12804).
+    /// In Photos: matched to a library photo, or a copy or Live Photo video of one. Not in Photos: a
+    /// photo or video to import. Other files: the rest, which stay where they are.
     public var importStatusCounts: [(status: String, count: Int)] {
         guard let s = importScan else { return [] }
-        return ImportStatus.allCases.map { ($0.rawValue, s.count($0)) }.filter { $0.1 > 0 }
+        let ids = ImportScan.libraryIDs(s.rows)
+        let inPhotos = s.rows.count { ids[$0.rel] != nil || $0.status == .libraryCache }
+        let newFiles = s.rows.count { ids[$0.rel] == nil && ($0.status.isNew || $0.status == .liveVideo) }
+        return [
+            ("In Photos", inPhotos), ("Not in Photos", newFiles), ("Other files", s.rows.count - inPhotos - newFiles),
+        ]
+        .filter { $0.1 > 0 }
     }
 
     /// The confirmation's text: what the sort moves where.
     public var importSortPreview: String {
         guard let s = importScan else { return "" }
-        var lines = ["\(s.toDone.formatted()) → Done", "\(s.toImport.formatted()) → Import"]
-        if s.fromDone > 0 { lines.append("\(s.fromDone.formatted()) of them from Done: not in your library") }
-        if s.toRemoved > 0 { lines.append("\(s.toRemoved.formatted()) → Removed: removed from your library since") }
+        var lines = [
+            "\(s.toImport.formatted()) not in Photos: to the Not in Photos folder",
+            "\(s.toDone.formatted()) already in Photos: to the Already in Photos folder",
+        ]
+        if s.fromDone > 0 { lines.append("\(s.fromDone.formatted()) of the new ones were in Already in Photos") }
+        if s.toRemoved > 0 {
+            lines.append("\(s.toRemoved.formatted()) removed from Photos since: to the Removed folder")
+        }
         return lines.joined(separator: "\n")
     }
 
-    public var importSummary: String {
-        guard let s = importScan else { return importFolders.isEmpty ? "No folders" : "Not checked" }
-        return "\(s.newCount.formatted()) new · \(s.moves.count.formatted()) to move"
+    /// The selected folder's Not in Photos/ (or, before a rerun, the old Import/), if it exists.
+    public var importInbox: URL? {
+        guard let folder = importFolder else { return nil }
+        return [ImportScan.notInPhotos, ImportScan.oldImport].map { folder.appending(path: $0) }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    /// The selected folder's Import/ folder, if it exists: what to bring into Photos.
-    public var importInbox: URL? {
-        guard let url = importFolder?.appending(path: "Import") else { return nil }
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
+    public static let importNextTitle = "Finish the Import in Photos"
+    /// The app never adds to the library: Photos imports, with its own duplicate check.
+    public static let importNextIntro =
+        "Photos Cleanup sorted the folder into 3 folders. It doesn’t add photos to your library."
+    public static let importNextFolders: [(folder: String, what: String)] = [
+        ("Not in Photos", "Import it in Photos: click Open in Photos, then Import All New Items."),
+        ("Check date", "No camera date. Import these on their own, then fix their dates in Photos."),
+        ("Already in Photos", "You have these. Delete the folder once you’ve checked it."),
+    ]
+    public static let importNextOutro = "After importing, click Check Again here."
 }
 
 /// The saved settings the app applies at launch.

@@ -78,6 +78,9 @@ struct ReviewScreen: View {
                 .confirmationDialog("Apply to Photos?", isPresented: $model.confirmingApply) {
                     Button("Apply") { Task { await model.apply() } }
                         .accessibilityIdentifier("apply-confirm")
+                    if model.applyOffersExport {
+                        Button("Export…") { Task { await model.select(.export) } }
+                    }
                 } message: {
                     Text(
                         model.applyPreview
@@ -563,10 +566,16 @@ struct ReviewCommands: Commands {
                 .keyboardShortcut(.upArrow, modifiers: .option)
                 .disabled(model?.canMoveSection != true)
             Divider()
-            ForEach(ReviewModel.tabs, id: \.title) { tab in
+            ForEach(ReviewModel.tabs.filter { ![.export, .importFolders].contains($0.view) }, id: \.title) { tab in
                 Button(tab.title) { if let model { Task { await model.select(tab.view) } } }
                     .disabled(model == nil)
             }
+        }
+        CommandGroup(replacing: .importExport) {
+            Button("Export…") { if let model { Task { await model.select(.export) } } }
+                .disabled(model == nil)
+            Button("Import…") { if let model { Task { await model.select(.importFolders) } } }
+                .disabled(model == nil)
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo") { if let u = model?.undoManager, u.canUndo { u.undo() } }

@@ -7,6 +7,7 @@ import SwiftUI
 struct ImportView: View {
     let model: ReviewModel
     @State private var confirmingSort = false
+    @State private var showingNext = false
 
     var body: some View {
         @Bindable var model = model
@@ -15,9 +16,18 @@ struct ImportView: View {
             VStack(spacing: 0) {
                 List(selection: $model.importFolder) {
                     ForEach(model.importFolders, id: \.self) { url in
-                        VStack(alignment: .leading) {
-                            Text(url.lastPathComponent)
-                            Text(model.importFolderCounts(url)).font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(url.lastPathComponent)
+                                Text(model.importFolderCounts(url)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Remove from List", systemImage: "xmark.circle.fill") {
+                                model.removeImportFolder(url)
+                            }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+                            .help("Remove from List. The folder itself stays on disk.")
+                            .disabled(model.importBusy != nil)
                         }
                         .help(model.pathLabel(url))
                         .tag(url)
@@ -52,12 +62,48 @@ struct ImportView: View {
         .task(id: model.importFolder) {  // checks aren't saved: check a folder the first time it's shown
             if let url = model.importFolder, model.importScans[url] == nil { await model.checkImportFolder(url) }
         }
-        .confirmationDialog("Sort into Done and Import?", isPresented: $confirmingSort) {
-            Button("Sort") { Task { await model.sortImportFolder() } }
-                .accessibilityIdentifier("import-sort-confirm")
+        .confirmationDialog("Import from this folder?", isPresented: $confirmingSort) {
+            Button("Sort") {
+                Task {
+                    await model.sortImportFolder()
+                    showingNext = model.importFailures.isEmpty
+                }
+            }
+            .accessibilityIdentifier("import-sort-confirm")
         } message: {
             Text(model.importSortPreview + "\n\nFiles move within the folder. Nothing is deleted.")
         }
+        .sheet(isPresented: $showingNext) { nextSteps }
+    }
+
+    /// After the sort: the 3 folders and what to do with each, since Photos does the import.
+    private var nextSteps: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ReviewModel.importNextTitle).font(.headline)
+            Text(ReviewModel.importNextIntro)
+            ForEach(ReviewModel.importNextFolders, id: \.folder) { f in
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(f.folder, systemImage: "folder").bold()
+                    Text(f.what).foregroundStyle(.secondary)
+                }
+            }
+            Text(ReviewModel.importNextOutro)
+            HStack {
+                Button("Show in Finder") { if let url = model.importFolder { NSWorkspace.shared.open(url) } }
+                Spacer()
+                Button("Done") { showingNext = false }.keyboardShortcut(.cancelAction)
+                if demoDirectory == nil, let inbox = model.importInbox {
+                    Button("Open in Photos") {
+                        openInPhotos(inbox)
+                        showingNext = false
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20)
+        .frame(width: 440)
     }
 
     @ViewBuilder private var detail: some View {
@@ -80,25 +126,23 @@ struct ImportView: View {
                             .disabled(!model.canCheckImport)
                             .accessibilityIdentifier("import-check")
                         Spacer()
-                        Button("Sort into Done and Import…") { confirmingSort = true }
-                            .disabled(!model.canSortImport)
-                            .keyboardShortcut(.defaultAction)
-                            .accessibilityIdentifier("import-start")
+                        // Already sorted: it only shows how to finish in Photos.
+                        Button("Import…") {
+                            if model.canSortImport { confirmingSort = true } else { showingNext = true }
+                        }
+                        .disabled(!model.canImport)
+                        .help(model.canImport ? "" : "Nothing to import: everything in this folder is in Photos.")
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("import-start")
                     }
                     HStack {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                             .accessibilityIdentifier("import-show-in-finder")
                         Spacer()
-                        if demoDirectory == nil {
-                            Button("Open Import in Photos") { openInPhotos(model.importInbox!) }
-                                .disabled(model.importInbox == nil)
-                                .help("Photos shows its import window for the Import folder.")
-                                .accessibilityIdentifier("import-open-in-photos")
-                        }
                     }
                 } footer: {
                     Text(
-                        "Done: already in your library, or a copy of a file that is. Import: to bring into Photos. Check date, beside Import: files without a camera date, which Photos would date by when the file was copied; import them on their own and fix their dates. Removed: imported once, then merged or deleted in Photos; never brought back. After importing, check again: imported files move to Done."
+                        "Import moves new files into Not in Photos, files you already have into Already in Photos, and files with no camera date into Check date. After importing in Photos, click Check Again."
                     )
                     .foregroundStyle(.secondary)
                 }
