@@ -10,7 +10,7 @@
 ## Notes
 
 ```text
-Photos Cleanup helps clear unwanted photos from the Photos library. It suggests screenshots, bursts, similar shots, blurry shots and short videos to delete, and files the user's decisions into albums. It never deletes on its own.
+Photos Cleanup helps clear unwanted photos from the Photos library. It suggests screenshots, bursts, similar shots, blurry shots and short videos to delete, and files the photos the user keeps into one album. It never deletes on its own.
 
 PERMISSION
 The app needs Photos access with Full Access (read and write). Please choose Allow Full Access at the first prompt. If access is denied or limited, the app shows "No access to Photos" with an Open Privacy Settings button, and nothing else works. The app has no network code and sends no data anywhere.
