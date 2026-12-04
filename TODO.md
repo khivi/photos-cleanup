@@ -26,6 +26,7 @@ Not pursuing:
 - **Quick Wins queue and confidence labels.** Decided 2026-12-03: no pass has a reliable "how sure" signal. Verdicts are yes/no, so Screenshots and Paperwork would all get one label. A cross-pass queue would rebuild the Review screen.
 - **Short sessions (a ~30-photo queue).** Decided 2026-12-03: you can stop after any section and Apply. Accepted photos are saved across a quit; marks that are not accepted are not, so quitting with marks asks first (#37).
 - **Progress stats (photos removed and kept to date).** Decided 2026-12-03: motivation only, like streaks. Totals would also undercount: logs before the release after 0.12.1 held only photos with a verdict.
+- **Places ("from one trip").** Decided 2026-12-03: place names need reverse geocoding, a network call; the app promises none (README, SECURITY.md) and has no network entitlement.
 - **Streaks, widgets, reminders, swiping, video compression, Live Photo → still.** Phone retention features; compression and conversion re-import through PhotoKit and lose metadata.
 
 ## Packaging and CI
@@ -57,7 +58,7 @@ Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not
 - [ ] **Recent photos:** "Added this week: 249 photos, 18 screenshots, 6 blurry". PhotoKit has no public date-added, so this needs creation date or a seen-before list the app keeps.
 - [ ] **Richer "Why this photo?":** reasons as a checklist, for Remove marks too, not only the ★. `ReviewModel.why` already writes the losing case ("Face quality 0.41 (best in the group 0.72)"); drop its ★-only guard, add edited, screenshot and "in no album" from `Photo`, and a Low Quality line against `Passes.lowQualityMax`. Eyes open is the next item.
 - [ ] **Eyes open in "Why this photo?":** "eyes closed" as why a burst frame lost. Not measured today: face quality (`VisionResult.face`) is general and covers only the worst face. Needs a face-landmarks Vision request in `Library.swift`, cached, and a rescan.
-- [ ] **Insights:** name a section by its story ("17 near-identical photos from one trip", "24 screenshots of directions or receipts") with Foundation Models.
+- [ ] **Insights:** name a Screenshots or Paperwork section by its story ("24 screenshots of directions or receipts"): one text-only Foundation Models call per section, over the verdicts' `reason`s. Bursts, Similar and Low Quality have no description to build from; one would cost an image call per photo.
 
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
 
