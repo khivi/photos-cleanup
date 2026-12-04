@@ -84,7 +84,7 @@ struct ReviewScreen: View {
                 } message: {
                     Text(
                         model.applyPreview
-                            .joined(separator: "\n"))
+                            .joined(separator: "\n\n"))
                 }
         }
         .focusedSceneValue(\.reviewModel, model)
@@ -140,39 +140,42 @@ struct ReviewScreen: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if showsGrid {
-            ToolbarItemGroup {
+            ToolbarItemGroup(placement: .navigation) {
                 Button("Zoom Out", systemImage: "minus") { model.zoomOut() }.disabled(!model.canZoomOut)
+                    .help("Smaller thumbnails (⌘-)")
                     .accessibilityIdentifier("zoom-out")
                 Button("Zoom In", systemImage: "plus") { model.zoomIn() }.disabled(!model.canZoomIn)
+                    .help("Larger thumbnails (⌘+)")
                     .accessibilityIdentifier("zoom-in")
             }
-            ToolbarItem {
+            ToolbarItem(placement: .navigation) {
                 @Bindable var model = model
                 Toggle(model.aspectToggleLabel, systemImage: "aspectratio", isOn: $model.aspectFit)
                     .help(model.aspectToggleLabel)
+                    .tint(.gray)  // the on state otherwise fills blue, like the Apply button
                     .accessibilityIdentifier("aspect-toggle")
             }
         }
-        ToolbarItem {
+        ToolbarItem(placement: .navigation) {
             Button("Undo", systemImage: "arrow.uturn.backward") { model.undoManager.undo() }
                 .disabled(!model.canUndo)
                 .help(model.undoHelp)
                 .accessibilityIdentifier("undo")
         }
-        ToolbarItem {
+        ToolbarItem(placement: .navigation) {
             Button(model.inspectorToggleLabel, systemImage: "info.circle") { model.showsInspector.toggle() }
+                .help("\(model.inspectorToggleLabel): the selected photo's details and why it is here (⌘I)")
                 .accessibilityIdentifier("inspector-toggle")
         }
         if model.view == .pending {
-            ToolbarItem {
-                Button(ReviewModel.cancelAllLabel, systemImage: "arrow.uturn.backward") { model.askCancelAll() }
+            ToolbarItemGroup {
+                Button(ReviewModel.cancelAllLabel, systemImage: "xmark.circle") { model.askCancelAll() }
                     .labelStyle(.titleAndIcon)
                     .disabled(!model.canCancelAll)
+                    .help(ReviewModel.cancelAllHelp)
                     .accessibilityIdentifier("cancel-all")
+                if model.showsApply { applyButton }
             }
-        }
-        if model.showsApply {
-            ToolbarItem { applyButton }
         }
     }
 
@@ -180,6 +183,7 @@ struct ReviewScreen: View {
         Button(model.applyButtonLabel) { Task { await model.askApply() } }
             .buttonStyle(.borderedProminent)
             .disabled(!model.canApply)
+            .help(ReviewModel.applyHelp)
             .accessibilityIdentifier("apply")
     }
 

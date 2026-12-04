@@ -714,9 +714,9 @@ public final class ReviewModel {
 
     /// The single selected photo, nil with none or several selected.
     public func inspectorInfo(locale: Locale = .current, timeZone: TimeZone = .current) -> Info? {
-        guard selected.count == 1, let id = anchor, selected.contains(id),
-            let p = photos.first(where: { $0.id == id })
-        else { return nil }
+        guard selected.count == 1, let id = anchor, selected.contains(id) else { return nil }
+        let found = view == .pending ? library[id].map({ PassPhoto(photo: $0) }) : photos.first(where: { $0.id == id })
+        guard let p = found else { return nil }
         var target: String?
         if let key = origin(id), let d = decisions[id] {
             switch d {
@@ -993,16 +993,20 @@ public final class ReviewModel {
     /// The Apply dialog's lines: what is deleted per pass, the total, and what is kept.
     public var applyPreview: [String] {
         let byPass = Dictionary(grouping: pending.values.filter { !$0.keep }, by: \.pass)
-            .map { "\(Passes.title($0.key) ?? Passes.allTitle): \($0.value.count.formatted())" }
-            .sorted()
+            .map { (Passes.title($0.key) ?? Passes.allTitle, $0.value.count) }
+            .sorted { $0.0 < $1.0 }
         let deletes = pendingDeletes.count
         let keeps = pending.count - deletes
-        return (deletes > 0 ? ["Ready to delete"] + byPass + ["Total: \(Self.photos(deletes))"] : [])
-            + (keeps > 0 ? ["\(Self.photos(keeps)) to keep, in “\(Passes.keepAlbum)”"] : [])
+        let from =
+            byPass.count == 1
+            ? " from \(byPass[0].0)."
+            : ": " + byPass.map { "\($0.0) \($0.1.formatted())" }.joined(separator: ", ") + "."
+        return (deletes > 0 ? ["Delete \(Self.photos(deletes))\(from)"] : [])
+            + (keeps > 0 ? ["Keep \(Self.photos(keeps)) in “\(Passes.keepAlbum)”."] : [])
             + (deletes > 0 ? [Self.applyDeleteNote] + [applyExportWarning].compactMap { $0 } : [])
     }
     static let applyDeleteNote =
-        "macOS asks you to confirm the deletion. Photos keeps deleted photos in Recently Deleted for 30 days."
+        "macOS asks you to confirm. Photos keeps deleted photos in Recently Deleted for 30 days."
 
     /// Pending Remove photos with no copy in the export, counted when the Apply dialog opens.
     private var applyNotExported = 0
@@ -1058,6 +1062,9 @@ public final class ReviewModel {
     public var confirmingCancelAll = false
     public var cancelAllTitle: String { "Cancel \(Self.photos(pending.count)) accepted?" }
     public static let cancelAllNote = "They go back to their passes, unmarked. Nothing changes in Photos."
+    public static let cancelAllHelp = "Send every accepted photo back to its pass, unmarked. Nothing changes in Photos."
+    public static let applyHelp =
+        "Delete the Remove photos (Photos keeps them in Recently Deleted for 30 days) and add the Keep photos to \(Passes.keepAlbum)."
     public func askCancelAll() {
         confirmingCancelAll = canCancelAll
     }

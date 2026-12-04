@@ -715,6 +715,17 @@ extension ReviewModel {
         await m.select(.pass("screenshots"))
         #expect(m.photos.isEmpty && m.touched.isEmpty)
     }
+
+    @Test func infoShowsAPhotoSelectedInApplyToPhotos() async throws {
+        let (c, _) = try await makeCleanup(shots("a", "b"), judge: FakeJudge(off: "off"))
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("screenshots"))
+        m.mark(["a"], .delete)
+        await m.confirm(m.groups[0])
+        await m.select(.pending)
+        m.click("a")
+        #expect(m.inspectorInfo()?.id == "a")
+    }
 }
 
 @Suite struct BurstHeaderTests {
@@ -1183,8 +1194,7 @@ private func badge(_ m: ReviewModel, _ v: ReviewView) -> Int? {
         #expect(m.confirmingApply)
         #expect(
             m.applyPreview == [
-                "Ready to delete", "Bursts: 1", "Total: 1 photo",
-                "1 photo to keep, in “Photos Cleanup - Keep”", ReviewModel.applyDeleteNote,
+                "Delete 1 photo from Bursts.", "Keep 1 photo in “Photos Cleanup - Keep”.", ReviewModel.applyDeleteNote,
                 "No export is set up, so Photos holds the only copy. Run Export first to keep one.",
             ])
         #expect(m.applyOffersExport)
