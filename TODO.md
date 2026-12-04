@@ -15,7 +15,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md).
 Not pursuing:
 
 - **Threshold settings.** The constants in `Passes` are set by eye on the real library; add a setting only when a pass's picks are wrong in practice. Similar shares Bursts' `similarMaxDistance` (0.45): split it only when Similar shows groups that aren't repeats.
-- **Anything sorted by size, or "you can recover N GB".** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key.
+- **GB figures, or a sort by file size.** No file sizes are read: `PHAssetResource`'s `fileSize` is an undocumented key. Decided 2026-12-03: no size proxy either. The Videos pass already sorts longest first; a Long videos pass would put each video in two passes, and pixel size isn't file size because codec and bitrate vary.
 - **Apply to Photos in the Apply dialog, not a tab.** The tab is a grid: select accepted photos and Send back to review before anything is deleted. A dialog can't hold that.
 - **Quick Wins queue and confidence labels.** Decided 2026-12-03: no pass has a reliable "how sure" signal. Verdicts are yes/no, so Screenshots and Paperwork would all get one label. A cross-pass queue would rebuild the Review screen.
 - **Places ("from one trip").** Decided 2026-12-03: place names need reverse geocoding, a network call; the app promises none (README, SECURITY.md) and has no network entitlement.
