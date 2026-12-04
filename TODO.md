@@ -56,9 +56,7 @@ Decided 2026-11-16: "Low Quality" keeps its name. It names what the pass scores 
 Proposed 2026-11-16 (product review): make cleanup a routine, not a one-off. Not built yet.
 
 - [ ] **Recent photos:** "Added this week: 249 photos, 18 screenshots, 6 blurry". PhotoKit has no public date-added, so this needs creation date or a seen-before list the app keeps.
-- [ ] **Richer "Why this photo?":** reasons as a checklist, for Remove marks too, not only the ★. `ReviewModel.why` already writes the losing case ("Face quality 0.41 (best in the group 0.72)"); drop its ★-only guard, add edited, screenshot and "in no album" from `Photo`, and a Low Quality line against `Passes.lowQualityMax`. Eyes open is the next item.
 - [ ] **Eyes open in "Why this photo?":** "eyes closed" as why a burst frame lost. Not measured today: face quality (`VisionResult.face`) is general and covers only the worst face. Needs a face-landmarks Vision request in `Library.swift`, cached, and a rescan.
-- [ ] **Insights:** name a Screenshots or Paperwork section by its story ("24 screenshots of directions or receipts"): one text-only Foundation Models call per section, over the verdicts' `reason`s. Bursts, Similar and Low Quality have no description to build from; one would cost an image call per photo.
 
 Out of scope: search, filtering, browsing, album management, metadata views. Photos does those.
 
