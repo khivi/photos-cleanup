@@ -1041,6 +1041,16 @@ public final class ReviewModel {
 
     static func photos(_ n: Int) -> String { "\(n.formatted()) \(n == 1 ? "photo" : "photos")" }
 
+    /// The quit alert's title while marks in a pass or Unsure aren't accepted: those live only in memory.
+    public var quitWarning: String? {
+        var ids = Set(savedMarks.filter { $0.key != view }.values.flatMap(\.keys))
+        if canMark { ids.formUnion(touched) }
+        let n = ids.subtracting(pending.keys).count
+        return n == 0 ? nil : "\(Self.photos(n)) marked, not accepted"
+    }
+
+    public static let quitWarningDetail = "Quitting drops these marks. Accepted photos stay until you apply them."
+
     public var canApply: Bool { !pending.isEmpty && !loading && !committing }
     public var applyButtonLabel: String {
         committing ? "Applying…" : "Apply to Photos…"

@@ -100,6 +100,22 @@ extension ReviewModel {
         #expect(m.decisions["b"] == .delete)
     }
 
+    @Test func quitWarnsWhileMarksAreNotAccepted() async throws {
+        let (c, _) = try await makeCleanup(shots("a", "b"), judge: FakeJudge(off: "off"))
+        let m = ReviewModel(cleanup: c, dir: tempDir())
+        await m.select(.pass("screenshots"))
+        #expect(m.quitWarning == nil)
+        m.mark(["a"], .delete)
+        #expect(m.quitWarning == "1 photo marked, not accepted")
+        await m.select(.overview)  // marks are kept for the pass, still unaccepted
+        #expect(m.quitWarning == "1 photo marked, not accepted")
+        await m.select(.pass("screenshots"))
+        m.mark(["b"], .keep)
+        #expect(m.quitWarning == "2 photos marked, not accepted")
+        await m.confirmEverySection()
+        #expect(m.quitWarning == nil && m.pending.count == 2)
+    }
+
     @Test func doubleTappedTogglesOnlyThatPhoto() async throws {
         let (c, _) = try await makeCleanup(shots("a", "b"), judge: FakeJudge(off: "off"))
         let m = ReviewModel(cleanup: c, dir: tempDir())

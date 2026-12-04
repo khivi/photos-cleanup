@@ -4,6 +4,8 @@ import SwiftUI
 
 @main
 struct PhotosCleanupApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+
     init() {
         // AppKit's tooltip delay, in ms (macOS waits ~1.5 s by default): the pass explanations are worth showing sooner.
         UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 400])
@@ -13,6 +15,20 @@ struct PhotosCleanupApp: App {
         WindowGroup { ContentView() }
             .commands { ReviewCommands() }
         Settings { SettingsView() }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    @MainActor static weak var model: ReviewModel?
+
+    @MainActor func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let warning = Self.model?.quitWarning else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = warning
+        alert.informativeText = ReviewModel.quitWarningDetail
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Quit Anyway")
+        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
     }
 }
 
@@ -96,7 +112,9 @@ struct ContentView: View {
         switch result {
         case .noAccess(let status): return .noAccess(status)
         case .failed(let message): return .failed(message)
-        case .loaded(let model, let uuids): return .loaded(model, thumbnails(uuids, model.cellSize))
+        case .loaded(let model, let uuids):
+            AppDelegate.model = model
+            return .loaded(model, thumbnails(uuids, model.cellSize))
         }
     }
 }
