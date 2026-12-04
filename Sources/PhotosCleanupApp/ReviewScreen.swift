@@ -266,6 +266,22 @@ struct ReviewScreen: View {
                         Text(at).font(.subheadline.weight(.semibold)).accessibilityIdentifier("focus-position")
                         Text(ReviewModel.focusNote).font(.callout).foregroundStyle(.secondary)
                     }
+                    if let p = model.sectionChoice {
+                        Picker(
+                            "Sections",
+                            selection: Binding(
+                                get: { p },
+                                set: {
+                                    model.sectionChoice = $0
+                                    focused = true
+                                })
+                        ) {
+                            ForEach(Period.allCases, id: \.self) { Text(model.sectionLabel($0)).tag($0) }
+                        }
+                        .pickerStyle(.menu).labelsHidden().fixedSize()
+                        .help(ReviewModel.sectionHelp)
+                        .accessibilityIdentifier("section-size")
+                    }
                     Button(ReviewModel.skipLabel) {
                         focused = true
                         Task { await model.skip() }
