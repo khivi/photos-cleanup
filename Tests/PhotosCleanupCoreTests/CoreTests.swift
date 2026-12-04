@@ -347,6 +347,22 @@ private func atHours(_ hours: KeyValuePairs<String, Double>) -> [Photo] {
     #expect(await c.classify.total == 1)
 }
 
+@Test func paperworkIsJudgedAheadOfQueuedScreenshots() async throws {
+    let shots = ["s1", "s2", "s3"].map { Photo(uuid: $0, screenshot: true) }
+    let p = Photo(uuid: "p", date: t0)
+    let judge = FakeJudge()
+    judge.gate.close()
+    let (c, _) = try await makeCleanup(shots + [p], vision: ["p": vr(0.5, utility: true)], judge: judge)
+    await c.startClassifier(shots)
+    for _ in 0..<500 where await c.verdictQueue.count != 2 { try? await Task.sleep(for: .milliseconds(10)) }
+    #expect(await c.verdictQueue.map(\.uuid) == ["s2", "s3"])  // s1 is being judged
+    _ = await c.toReview()  // Vision done: Paperwork queues p
+    #expect(await c.classify == JobProgress(pending: 4, total: 4, verdicts: true))
+    judge.gate.open()
+    await settle(c)
+    #expect(judge.judged.withLock { $0 } == ["s1", "p", "s2", "s3"])
+}
+
 @Test func photosTheModelCantJudgeAreNotRequeuedEveryPoll() async throws {
     let judge = FakeJudge()  // judges nothing: every answer is nil
     let (c, _) = try await makeCleanup([], judge: judge)
